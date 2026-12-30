@@ -8,9 +8,9 @@ internal sealed partial class McpServer
 {
     // Tunnel stdio can multiplex conversations. Never send an unsolicited
     // JSON-RPC request on this transport or let one chat reuse another's IDs.
-    private sealed class CloudSession(Func<Commands> create,Func<long> clock,bool control,string label)
+    private sealed class CloudSession(Func<Commands> create,Func<long> clock,bool control,string label,bool vision)
     {
-        private const string Ui="ui://daybreak/confirm-2-1.html";
+        private const string Ui="ui://daybreak/confirm-2-3.html";
         private const string Mime="text/html;profile=mcp-app";
         private const string Modern="2026-07-28";
         private const string Test="daybreak_check_approval", Status="daybreak_status";
@@ -29,6 +29,7 @@ internal sealed partial class McpServer
             internal readonly Commands Actions=commands;
             internal Card? Pending;
             internal Reply? Last;
+            internal long ImageUntil=long.MaxValue;
             internal long Used;
             internal bool Tested;
             internal bool DeclinedTest;
@@ -37,7 +38,7 @@ internal sealed partial class McpServer
         private readonly Dictionary<string,Chat> _sessions=new(StringComparer.Ordinal);
         private bool _connected;
         internal int? Remaining=>_sessions.Count==0?null:(int)Math.Clamp(
-            _sessions.Values.Min(c=>Math.Min(c.Pending?.Deadline??long.MaxValue,c.Used+180_000))-clock(),0,180000);
+            _sessions.Values.Min(c=>Math.Min(c.ImageUntil,Math.Min(c.Pending?.Deadline??long.MaxValue,c.Used+180_000)))-clock(),0,180000);
 
         internal void Expire()
         {
@@ -45,6 +46,11 @@ internal sealed partial class McpServer
             foreach(var (key,chat) in _sessions.ToArray())
             {
                 if(at-chat.Used>=180_000){_sessions.Remove(key);continue;}
+                if(at>=chat.ImageUntil)
+                {
+                    chat.Last=Reply.Fail("The image expired. Request a new review if needed.");
+                    chat.ImageUntil=long.MaxValue;
+                }
                 if(chat.Pending is { } card && at>=card.Deadline)
                 {
                     chat.Pending=null;
@@ -55,7 +61,7 @@ internal sealed partial class McpServer
 
         private IEnumerable<object> Catalogue()
         {
-            foreach(var t in Tools)
+            foreach(var t in Offered(vision))
             {
                 if(!control && t.Name is not (Test or Status))continue;
                 var descriptor=JsonSerializer.SerializeToNode(Schema(t))!.AsObject();
@@ -99,7 +105,7 @@ internal sealed partial class McpServer
                 if(modern || method=="server/discover") obj["resultType"]="complete";
                 return Result(id,obj);
             }
-            string Respond(Reply reply)=>Complete(new{content=new[]{new{type="text",text=reply.Message}},isError=!reply.Ok});
+            string Respond(Reply reply)=>Complete(new{content=Content(reply),isError=!reply.Ok});
             string Fail(string why)=>Respond(Reply.Fail(why));
             var capabilities=new{tools=new{},resources=new{}};
             var info=new{name="daybreak",version=Version};
@@ -143,7 +149,7 @@ internal sealed partial class McpServer
                     !declined?"Approval worked. Test Decline too, then repeat Allow test.":
                     control?"Ready for individually reviewed requests.":"Both taps worked. Probe mode has no desktop actions.";
                 return Respond(Reply.Data(new{host=label,version=Version,online=true,desktopAvailable=available,
-                    mode=control?"control":"probe",sessionAvailable=scoped,reviewTestPassed=tested,
+                    mode=control?"control":"probe",vision,sessionAvailable=scoped,reviewTestPassed=tested,
                     testDeclineSeen=declined,waitingForTap=present?.Pending!=null,nextStep=next}));
             }
             if(!scoped)return Fail("This client did not supply a ChatGPT conversation ID. Only status is available.");
@@ -163,8 +169,14 @@ internal sealed partial class McpServer
             if(name==Receipt)
             {
                 if(!Valid(Tools[0],values))return Error(id,-32602,"No arguments permitted.");
-                return chat.Pending!=null ? Respond(Reply.Done("Waiting for a tap on the review card.")) :
-                    Respond(chat.Last??Reply.Fail("No recent result in this conversation."));
+                if(chat.Pending!=null)return Respond(Reply.Done("Waiting for a tap on the review card."));
+                var receipt=chat.Last;
+                if(receipt?.Jpeg!=null)
+                {
+                    chat.Last=Reply.Done("Image already retrieved. Another image needs a fresh review.");
+                    chat.ImageUntil=long.MaxValue;
+                }
+                return Respond(receipt??Reply.Fail("No recent result in this conversation."));
             }
             if(name==Decide)
             {
@@ -183,13 +195,14 @@ internal sealed partial class McpServer
                 try
                 {
                     chat.Last=card.Action.Apply(card.Deadline);
+                    if(chat.Last.Jpeg!=null)chat.ImageUntil=clock()+60_000;
                     if(card.Trial)chat.Tested=chat.Last.Ok;
                 }
                 catch(Exception ex) when(ex is not OutOfMemoryException)
                 {chat.Last=Reply.Fail("Could not confirm the result. Inspect the PC before retrying.");}
                 return Respond(chat.Last);
             }
-            var tool=Tools.FirstOrDefault(t=>t.Name==name);
+            var tool=Offered(vision).FirstOrDefault(t=>t.Name==name);
             if(tool==null || name==Status || !Valid(tool,values))return Error(id,-32602,"Invalid tool or arguments.");
             if(chat.Pending!=null)return Fail("This chat already has a pending request. Allow, decline or wait for expiry.");
             if(name!=Test && !chat.Tested)return Fail("Approve daybreak_check_approval in this conversation first.");
@@ -200,6 +213,7 @@ internal sealed partial class McpServer
             var pending=new Card(Guid.NewGuid().ToString("N"),action,clock()+Ttl,name==Test);
             chat.Pending=pending;
             chat.Last=null;
+            chat.ImageUntil=long.MaxValue;
             return Complete(new
             {
                 content=new[]{new{type="text",text="Pending review on "+label+". Nothing has run. Tap the Daybreak card within 90 seconds. Then ask for daybreak_result."}},

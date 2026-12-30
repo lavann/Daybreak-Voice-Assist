@@ -8,4 +8,5 @@
     <UseWPF>true</UseWPF>
  </PropertyGroup>
  <ItemGroup><ProjectReference Include="../src/Daybreak.VoiceAssist.csproj"/></ItemGroup>
+  <ItemGroup><FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms"/></ItemGroup>
 </Project>

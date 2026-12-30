@@ -11,9 +11,11 @@ param(
     [Parameter(Mandatory,ParameterSetName='Startup')][switch]$EnableStartup,
     [Parameter(Mandatory,ParameterSetName='Disable')][switch]$DisableStartup,
     [Parameter(Mandatory,ParameterSetName='Forget')][switch]$Forget,
-    [Parameter(ParameterSetName='Resume')][Parameter(ParameterSetName='Run')][switch]$Actions
+    [Parameter(ParameterSetName='Resume')][Parameter(ParameterSetName='Run')][switch]$Actions,
+    [Parameter(ParameterSetName='Resume')][Parameter(ParameterSetName='Run')][switch]$Vision
 )
 $ErrorActionPreference='Stop'
+if($Vision -and !$Actions){throw 'Vision requires -Actions and individual reviews. Probe mode never captures images.'}
 $version='v0.0.23'
 $zipHash='9a6916c05318ec1eca4caeb2b1706e6f888560476633784aa93b887519bc5e36'
 $clientHash='c1a06b0ee0f6f5c50eef66069d97a1936188420717f20f9461e39d5f127932a4'
@@ -120,8 +122,10 @@ $healthFile=Join-Path $state "health-$PID.url"
 $mode='--chatgpt-probe'
 if($Actions){
     Write-Warning 'Control allows approved actions on this unlocked desktop. Anyone with raw tunnel access could issue a decision. Use only a private account and a dedicated tunnel that only you can access.'
+    if($Vision){Write-Warning 'Vision permits one reviewed active window image at a time. It can include private content and will reach the connected chat.'}
     if((Read-Host 'Type PRIVATE after checking access and testing the card') -cne 'PRIVATE'){throw 'Control was not started.'}
     $mode='--chatgpt'
+    if($Vision){$mode+=' --vision'}
 }
 $start=[Diagnostics.ProcessStartInfo]::new($client)
 $start.UseShellExecute=$false

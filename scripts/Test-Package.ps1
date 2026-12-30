@@ -56,7 +56,7 @@ function Invoke-FixtureTool([string]$Tool,$Arguments,[string]$ExpectedText,[bool
     return $second.result.content[0].text
 }
 function Test-PrivateConnection([bool]$Control){
-    $mode=if($Control){'--chatgpt'}else{'--chatgpt-probe'}
+    $mode=if($Control){'--chatgpt --vision'}else{'--chatgpt-probe'}
     $setup.Arguments="$mode --label Studio"
     $server=[Diagnostics.Process]::Start($setup)
     function Invoke-Chat([string]$Name,[hashtable]$Values=@{},[string]$Session='test-a'){
@@ -80,7 +80,7 @@ function Test-PrivateConnection([bool]$Control){
         $null=Invoke-Rpc initialize @{protocolVersion='2025-11-25';capabilities=@{}}
         Send-Packet @{jsonrpc='2.0';method='notifications/initialized'}
         $tools=(Invoke-Rpc 'tools/list' @{}).result.tools
-        $expectedCount=if($Control){13}else{4}
+        $expectedCount=if($Control){15}else{4}
         if($tools.Count -ne $expectedCount){throw 'Wrong ChatGPT tool set'}
         $resource=($tools|Where-Object name -eq 'daybreak_check_approval')._meta.ui.resourceUri
         $page=(Invoke-Rpc 'resources/read' @{uri=$resource}).result.contents[0].text
@@ -103,6 +103,44 @@ function Test-PrivateConnection([bool]$Control){
         for($j=0;$j -lt 30 -and $w.Current.BoundingRectangle.Left -ge $prior;$j++){Start-Sleep -Milliseconds 100}
         if($w.Current.BoundingRectangle.Left -ge $prior){throw 'Windows fixture did not move left'}
         'PASS private card protocol, isolated session, replay refusal and real window move on Windows'
+        $w.SetFocus()
+        $protected=Invoke-Chat screenshot @{window=$target[0].window}
+        if($protected._meta.daybreakReview){
+            $blocked=Invoke-Chat review @{ticket=$protected._meta.daybreakReview.ticket;choice='allow'}
+            if(!$blocked.isError -or $blocked.content.type -contains 'image'){throw 'Password window was shared'}
+        } elseif(!$protected.isError){throw 'Unexpected password review'}
+        $picture=Start-Process -FilePath $testApp -ArgumentList '--vision-sample' -WorkingDirectory $fixture -WindowStyle Hidden -PassThru
+        try {
+            $owner=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty,[int]$picture.Id)
+            for($i=0;$i -lt 60;$i++){
+                Start-Sleep -Milliseconds 125
+                $form=$root.FindFirst($tree::Children,$owner)
+                if($form -and $form.Current.Name -eq 'Daybreak colour fixture'){break}
+            }
+            if(!$form -or $form.Current.Name -ne 'Daybreak colour fixture'){throw 'Missing colour fixture'}
+            $form.SetFocus()
+            Start-Sleep -Milliseconds 250
+            $active=Request-Review active_window @{} 'current app name'|ConvertFrom-Json
+            if($active.untrustedTitle -ne 'Daybreak colour fixture' -or $active.untrustedApp -ne 'VoiceChecks'){throw 'Fixture is not in front'}
+            $request=Invoke-Chat screenshot @{window=$active.window}
+            if(!$request._meta.daybreakReview.review.Contains('Daybreak colour fixture') -or $request.content.type -contains 'image'){throw 'Invalid visual request'}
+            $approved=Invoke-Chat review @{ticket=$request._meta.daybreakReview.ticket;choice='allow'}
+            if($approved.isError){throw ('Window image failed. '+$approved.content[0].text)}
+            $result=Invoke-Chat result
+            if($result.content[1].mimeType -ne 'image/jpeg' -or $result.content[1].data -ne $approved.content[1].data){throw 'Image receipt mismatch'}
+            if((Invoke-Chat result).content.type -contains 'image'){throw 'Replayed screenshot'}
+            Add-Type -AssemblyName System.Drawing
+            $stream=[IO.MemoryStream]::new([Convert]::FromBase64String($result.content[1].data))
+            $bitmap=[Drawing.Bitmap]::new($stream)
+            try {
+                $a=$bitmap.GetPixel([int]($bitmap.Width/4),[int]($bitmap.Height/2))
+                $b=$bitmap.GetPixel([int]($bitmap.Width*3/4),[int]($bitmap.Height/2))
+                if($a.R -lt 180 -or $a.B -gt 70 -or $b.B -lt 90 -or $b.R -gt 50){throw 'Wrong image contents'}
+            } finally {$bitmap.Dispose();$stream.Dispose()}
+            'PASS approved active window image, client pixels, password protection and one-use receipt'
+        } finally {
+            if(!$picture.HasExited){[void]$picture.CloseMainWindow();if(!$picture.WaitForExit(5000)){throw 'Colour fixture did not stop'}}
+        }
     } finally {
         $server.StandardInput.Close()
         if(!$server.WaitForExit(5000)){throw 'ChatGPT server did not exit'}

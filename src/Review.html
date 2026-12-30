@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <title>Review a Daybreak request</title>
 <style>
 :root{color-scheme:light dark;--bg:#f5f8f6;--ink:#142b24;--line:#d0ddd7;--accent:#026c57;--muted:#49655e;--tile:#fff}
@@ -18,6 +18,7 @@ h1{font-size:19px;line-height:1.25;margin:10px 0;overflow-wrap:anywhere}
 #request{white-space:pre-wrap;border-radius:11px;padding:14px;background:var(--tile);overflow-wrap:anywhere;unicode-bidi:isolate}
 #note{color:var(--muted);font-size:13px}
 #out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto}
+#view{width:100%;max-height:350px;object-fit:contain;margin-top:12px;border-radius:8px;background:var(--tile)}
 button{border:1px solid var(--line);background:none;min-height:48px;color:inherit;border-radius:12px;font:inherit;font-weight:650;flex:1;padding:8px;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.5;cursor:default}
 #allow{background:#f7b949;color:#231e11;border-color:transparent}
@@ -33,6 +34,7 @@ button:focus-visible{outline:3px solid var(--accent)}
 <p id="note">Check the PC and the complete request. Only approve what you asked for.</p>
 <div class="choices" hidden><button id="deny">Decline</button><button id="allow">Allow once</button></div>
 <div role="status" aria-live="polite" id="out"></div>
+<img hidden id="view" alt="Approved window snapshot">
 </main>
 <script>
 "use strict";
@@ -79,6 +81,14 @@ async function decide(event,choice){
  try{
   const reply=await call("tools/call",{name:"daybreak_review",arguments:{ticket:value,choice}});
   finish(reply?.content?.find(t=>t.type==='text')?.text || "No result returned. Check before retrying.");
+  const image=reply?.content?.find(t=>t.type==='image'&&t.mimeType==='image/jpeg');
+  if(!reply?.isError && choice==='allow' && typeof image?.data==='string' && image.data.length<=327680 && /^[a-zA-Z0-9+/]+=*$/.test(image.data)){
+    const preview=el('view');
+    el('note').textContent='Ask for the Daybreak result within 60 seconds to inspect this snapshot.';
+    preview.onload=()=>{preview.hidden=false;size()};
+    preview.src='data:image/jpeg;base64,'+image.data;
+    setTimeout(()=>{preview.hidden=true;preview.removeAttribute('src');size()},60000);
+  }
  }catch{finish("Result unknown. Check before retrying.")}
 }
 el('allow').addEventListener('click',e=>decide(e,'allow'));
@@ -94,7 +104,7 @@ window.addEventListener('message',e=>{
  }else if(ready && m.method==='ui/notifications/tool-result')receive(m.params);
 });
 if(parent!==window){
- call("ui/initialize",{appInfo:{name:"Daybreak Review",version:"2.2.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(r=>{
+ call("ui/initialize",{appInfo:{name:"Daybreak Review",version:"2.3.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(r=>{
    if(!r?.protocolVersion)throw new Error();
    origin=origin||'*';ready=true;
    const pad=r.hostContext?.safeAreaInsets;

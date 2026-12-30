@@ -22,6 +22,16 @@ internal static partial class Program
         public bool Start(AppChoice app){Actions++;return true;}
         public bool Web(Uri address){Address=address;Actions++;return true;}
         public SharedWindow Browser()=>BrowserWindow;
+        public SharedWindow? Foreground()=>ForegroundAvailable ? BrowserWindow : null;
+        public bool ForegroundAvailable=true;
+        public int Captures;
+        public bool ChangeDuringCapture;
+        public Reply Capture(SharedWindow w,long deadline)
+        {
+            Captures++;
+            if(ChangeDuringCapture)ForegroundAvailable=false;
+            return new(true,"Simulated image",[255,216,255,217]);
+        }
         public Reply Navigate(SharedWindow w,string action){Actions++;return Reply.Done("Sent");}
         public SharedWindow[] Windows(){Disclosures++;return [BrowserWindow];}
         public bool Same(SharedWindow w)=>w==BrowserWindow;
@@ -131,6 +141,7 @@ internal static partial class Program
         server=New();Init(new{elicitation=new{}},"2025-06-18");
         Check(!Failed(Accept(Ask("check_approval"))),"legacy form");
         CheckCloud();
+        CheckVision();
         Console.WriteLine($"PASS {_checks} protocol, action and approval checks");
         return 0;
     }

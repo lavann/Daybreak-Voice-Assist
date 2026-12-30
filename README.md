@@ -2,9 +2,15 @@
 
 Ask ChatGPT to open Minecraft, search in your default browser or move a window on your Windows PC. Check the exact request on a Daybreak card and tap **Allow once** or **Decline**.
 
-**[Get the Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.2.0) · [Set up another PC](SETUP.md) · [Tests and limits](docs/verification.md)**
+**[Get the Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.3.0) · [Set up another PC](SETUP.md) · [Tests and limits](docs/verification.md)**
 
-## What changed in 2.2
+## New in 2.3 · Ask about one window
+
+[Enable vision](SETUP.md#6-optional-window-inspection) explicitly with `-Actions -Vision`. Ask **“Which window is in front?”** to review the app and title. Then ask **“Show me that window and tell me what you see.”** A second approval shares a single image of that app's client area. Ask for the Daybreak result within one minute. Your chat client interprets the image if it supports vision. VA runs no local AI service.
+
+Vision is off by default. It never starts with Windows, uses no continuous stream and never falls back to the whole desktop. Treat every image as sensitive. Visible secrets inside an app can be shared. A protected, busy, blank or unsupported window can refuse capture.
+
+## Connection diagnostics
 
 **[Tablet check](TABLET-CHECK.md)** walks through four clients separately. `daybreak_status` reports whether a session exists, a card is waiting, a test was declined or a test approval arrived. On Windows, `./Start-Daybreak.ps1 -Status` checks local readiness without printing the key. The [setup guide](SETUP.md) covers optional protected credentials, sign-in in probe mode and manual control.
 
@@ -34,10 +40,12 @@ Keep only one client running per tunnel. Stop it with **Ctrl+C**. Daybreak runs 
 | `daybreak_windows` | Share up to 40 eligible window titles and temporary IDs. |
 | `daybreak_window` | Focus, minimise, maximise, restore, snap left or right, or centre on the next display. |
 | `daybreak_controls` | Share up to 24 accessible labels and IDs in a selected window. |
+| `daybreak_active_window` | With vision enabled, share the foreground app, its title and a temporary ID after approval. |
+| `daybreak_screenshot` | With vision enabled, share one approved foreground window image. |
 | `daybreak_click` | Invoke one identified button or hyperlink. |
 | `daybreak_type` | Set a short value in one empty non-password field without pressing Enter. |
 
-Allowed app names include Calculator, Notepad, Paint, Minecraft Launcher, Minecraft, Minecraft for Windows, Microsoft Edge, Firefox, Google Chrome, Word, Excel, PowerPoint, Spotify and Photos. Installed names must match. In local Codex mode only, for a trusted additional Start entry, add `--allow-app "Exact display name"` after `--mcp` when registering. There is no arbitrary executable, command, URL, script, screenshot or coordinate tool.
+Allowed app names include Calculator, Notepad, Paint, Minecraft Launcher, Minecraft, Minecraft for Windows, Microsoft Edge, Firefox, Google Chrome, Word, Excel, PowerPoint, Spotify and Photos. Installed names must match. In local Codex mode only, for a trusted additional Start entry, add `--allow-app "Exact display name"` after `--mcp` when registering. There is no arbitrary executable, command, URL, script or coordinate tool.
 
 ## Privacy and trust
 
@@ -51,7 +59,7 @@ Use Windows x64, PowerShell 7.3+ and .NET SDK 10. The [verification guide](docs/
 
 ```powershell
 ./scripts/Build.ps1
-./scripts/Test-Package.ps1 -Directory artifacts/v2.2.0
+./scripts/Test-Package.ps1 -Directory artifacts/v2.3.0
 ```
 
 The [v1 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v1.0.0) retains the original standalone voice application.

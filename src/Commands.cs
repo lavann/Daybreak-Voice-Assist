@@ -8,7 +8,7 @@ internal sealed record AppChoice(string Name, byte[] ShellId);
 internal sealed record SharedWindow(nint Handle,int Process,long Started,string App,string Caption);
 internal sealed record Target(string Id,string Label,bool Entry);
 internal sealed record Proposal(SharedWindow Window,Target Target,string Text,long Until);
-internal sealed record Reply(bool Ok,string Message)
+internal sealed record Reply(bool Ok,string Message,byte[]? Jpeg=null)
 {
     internal static Reply Fail(string message)=>new(false,message);
     internal static Reply Done(string message)=>new(true,message);
@@ -23,6 +23,8 @@ internal interface IDesktop
     bool Start(AppChoice app);
     bool Web(Uri address);
     SharedWindow? Browser();
+    SharedWindow? Foreground();
+    Reply Capture(SharedWindow target,long deadline);
     Reply Navigate(SharedWindow browser,string action);
     SharedWindow[] Windows();
     bool Same(SharedWindow window);
@@ -76,6 +78,28 @@ internal sealed class Commands(IDesktop desktop, Func<long> now, IEnumerable<str
         {
             case "daybreak_check_approval":
                 return new("Test approval only. Nothing on the PC will change.",_=>Reply.Done("Approval received. No PC action was taken."));
+            case "daybreak_active_window":
+                var current=desktop.Foreground()??throw new ArgumentException("No eligible foreground window.");
+                return new("Share the current app name, window title and a temporary ID? The title can contain private information. No image.",until=>
+                {
+                    if(now()>=until || !Available || desktop.Foreground()!=current)return Reply.Fail("The active window changed.");
+                    Clear();
+                    string id=Key();
+                    _windows[id]=current;
+                    _expires=now()+180000;
+                    return Reply.Data(new{window=id,untrustedApp=current.App,untrustedTitle=current.Caption,expiresInSeconds=180});
+                });
+            case "daybreak_screenshot":
+                var target=_windows.GetValueOrDefault(Field(args,"window"))??throw new ArgumentException("First share the active window or list windows.");
+                Require(Valid(target) && desktop.Foreground()==target,"That window must still be in front. Check the active window again.");
+                return new($"Send ONE current image of {Describe(target)} to this chat?\nEverything the app draws inside that window may be visible, including personal data. Decline if sensitive. No other windows or ongoing feed.",until=>
+                {
+                    long deadline=Math.Min(until,_expires);
+                    if(now()>=deadline || !Valid(target) || desktop.Foreground()!=target)return Reply.Fail("Window changed or expired.");
+                    var image=desktop.Capture(target,deadline);
+                    return now()<deadline && Valid(target) && desktop.Foreground()==target ?
+                        image : Reply.Fail("Window changed during capture. Image discarded.");
+                });
             case "daybreak_open_browser":
                 return new("Open the Google home page in the default Windows browser?",_=>Web(""));
             case "daybreak_search_web":

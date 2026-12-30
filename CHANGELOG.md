@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0 - 2026-12-30
+
+- Enable optional window inspection with `-Actions -Vision` or use `--mcp --vision` in a trusted local client. Probe mode and sign-in startup keep it off.
+- Ask which window is active, then approve a separate snapshot of the reviewed foreground window. The card supports a preview. Retrieve the image once in the same conversation within 60 seconds.
+- VA checks the target, lock state, detected password fields and window protection. Unsupported images fail without a full-screen fallback. Visible data can still be sensitive. Use a private connection and review each request.
+- Includes the [tablet check](https://github.com/lavann/Daybreak-Voice-Assist/blob/v2.3.0/TABLET-CHECK.md). Live Android Voice and image support remain unverified.
+
 ## 2.2.0 - 2026-12-30
 
 - Check the Windows host with `-Status` and see the next step in ChatGPT with `daybreak_status`. The included [tablet check](https://github.com/lavann/Daybreak-Voice-Assist/blob/v2.2.0/TABLET-CHECK.md) tests web, Android text and Voice separately. Android Voice availability is still unverified.

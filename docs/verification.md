@@ -5,7 +5,7 @@ The release is built on a Windows runner using .NET 10. The server is unsigned. 
 ## Reproducible checks
 
 - `scripts/Build.ps1` runs the protocol suite with a simulated desktop. It checks unsupported clients, refusal, cancellation, expiry, replay, app replacement, stale targets and input validation. The suite never changes the local desktop.
-- `scripts/Test-Package.ps1 -Directory artifacts/v2.2.0` checks the standalone executable against the ZIP, checksums, MCP handshake, status and process exit when the client disconnects.
+- `scripts/Test-Package.ps1 -Directory artifacts/v2.3.0` checks the standalone executable against the ZIP, checksums, MCP handshake, status and process exit when the client disconnects.
 - The hosted Windows workflow uses a purpose-built test app. It verifies that the password field is excluded and a rejected entry has no effect. A simulated client then approves a field and button. The receiving app checks the exact outcome. This is an isolated protocol test, not a live device approval.
 - With the Codex CLI installed, run `scripts/Test-Codex.ps1 -Bundle <extracted-folder>` to test registration and the no-op in a disposable Codex profile. It checks the expected server and ephemeral thread before replying to the test form. It performs no model task and does not change the live Codex registration.
 
@@ -17,6 +17,13 @@ The release is built on a Windows runner using .NET 10. The server is unsigned. 
 - To try the official transport without a key, unpack the verified Windows ZIP and run `./Start-Daybreak.ps1 -Prepare` there. From that directory run `py -3 -B C:\path\to\repo\tests\tunnel_probe.py` with Python 3.11+. It drives the pinned [OpenAI Windows client](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) against a temporary loopback simulation using a dummy credential. The fixture substitutes a loopback URL and temporary profile and Startup paths in a copy of the launcher. It exercises a simulated 503, readiness, a protected profile, a probe-only sign-in shortcut, resume without approvals and removal. It launches the probe only. No Platform connection, plugin installation, model or device is involved.
 
 Local Codex uses elicitation. The pinned [tunnel dispatcher](https://github.com/openai/tunnel-client/blob/v0.0.23/pkg/dispatcher/internal/processor.go) cannot forward a server-initiated approval request. The separate ChatGPT mode therefore uses a [review card](https://developers.openai.com/plugins/reference) and a later receipt. The card uses a trusted click, a short-lived one-use ticket in result metadata and an app-only decision tool. The server keeps one immutable request per chat in memory, checks it on receipt and consumes it before dispatch. Only one runtime should serve each tunnel.
+
+## Window inspection
+
+- `tests/VisionChecks.cs` checks both transports with simulated data. It covers the opt-in, review scope, focus change before and during capture, refusal, lock, timeouts and one-use delivery. The touch harness renders an in-memory JPEG under the card's content policy.
+- On a disposable Windows runner the package test checks refusal on a password fixture and requests one image of a dedicated foreground test app. It decodes the card and result, checks that the same JPEG reached both and samples the two expected colours. No image is uploaded as a build artifact.
+- The Windows helper uses [PrintWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-printwindow) with the client-only flag. It requires successful capture-affinity checks and rejects a detected password control. The operation is limited to one worker. A blocked renderer can occupy the worker until it returns or the process closes. After four seconds the request fails. VA discards late results. The source limit is nine million pixels. JPEG output is at most 1280 pixels on its longest edge and 240 KiB.
+- The ChatGPT card gets a preview. The requesting conversation can retrieve the same image once, for up to 60 seconds or until replaced. In local Codex mode the accepted form returns an MCP image directly. VA does not write an image file. The receiving chat's retention and display policies still apply. No Android or live cloud image support is established by these tests.
 
 ## Limits
 

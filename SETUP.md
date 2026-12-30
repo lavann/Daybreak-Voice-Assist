@@ -10,17 +10,17 @@ Set up the **Windows PC you want to control** once, then start the host whenever
 
 Use a normal, non-elevated account on Windows 11 x64 with [PowerShell 7.3+](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) and the [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0). Use a private folder only you can write to. Keep the PC awake and signed in while using it. Never disable your screen lock for this.
 
-Download the **Windows ZIP** and **SHA256SUMS.txt** from the [same 2.2.0 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.2.0) into Downloads. The EXE alone lacks the launcher. The build is unsigned. Comparing hashes checks the download against the release.
+Download the **Windows ZIP** and **SHA256SUMS.txt** from the [same 2.3.0 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.3.0) into Downloads. The EXE alone lacks the launcher. The build is unsigned. Comparing hashes checks the download against the release.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
-$archive = 'Daybreak-MCP-v2.2.0-win-x64.zip'
+$archive = 'Daybreak-MCP-v2.3.0-win-x64.zip'
 $zip = Join-Path $downloads $archive
 $sums = Get-Content -LiteralPath (Join-Path $downloads 'SHA256SUMS.txt')
 $sum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($sums -notcontains "$sum  $archive") { throw 'ZIP checksum mismatch' }
-$target = Join-Path $env:LOCALAPPDATA 'Harten\Daybreak-MCP\2.2.0'
+$target = Join-Path $env:LOCALAPPDATA 'Harten\Daybreak-MCP\2.3.0'
 if (Test-Path -LiteralPath $target) { throw 'Destination already exists' }
 Expand-Archive -LiteralPath $zip -DestinationPath $target
 Set-Location -LiteralPath $target
@@ -101,10 +101,28 @@ Check the PC and exact request, then tap **Allow once**. Ask for the result. Try
 
 The PC must be unlocked to act. Windows sign-in, secure prompts, a reboot and reconnecting after shutdown may require access to the host. No Windows service is installed. Sign-in startup is optional. To start another time, change to the extracted folder and repeat the desired launch command.
 
+## 6. Optional window inspection
+
+Vision is off by default and never starts at sign-in. Stop the launcher with Ctrl+C. To enable it with your saved connection run the following command.
+
+```powershell
+./Start-Daybreak.ps1 -Resume -Actions -Vision
+```
+
+For a one-off session, use `./Start-Daybreak.ps1 -TunnelId 'tunnel_REPLACE_ME' -Label Study -Actions -Vision`. Refresh the plugin tools, start a new chat and check that `daybreak_status` shows `vision=true`. Complete the harmless approval test again.
+
+1. Bring a harmless, non-sensitive app such as Paint to the front on the target PC. Use a test drawing with large shapes you can recognise. Check that the app contains no personal data. The launcher console, Codex and some protected windows are excluded.
+2. Ask **“Use Daybreak to tell me which window is in front, without an image.”** Review the request, then ask for `daybreak_result`. This shares the app name, title and a temporary ID. You can also use `daybreak_windows` and select its foreground entry.
+3. Ask **“Request one snapshot of that window.”** Check the title and tap **Decline**. Confirm the result contains no image.
+4. Request another snapshot only if it is safe. Tap **Allow once**. Ask **“Get the Daybreak result now. What shapes can you see?”** The card can preview the image. The chat can fetch that same image once within 60 seconds, before another request replaces it. A text-only client might not show images. Do not claim success without verifying the drawing.
+5. To disable this feature, stop VA, restart without `-Vision` and refresh the plugin. Any new snapshot always needs fresh approval.
+
+VA requests the client area from that specific window. It never falls back to a monitor screenshot or video. Window contents may change while the card is open. VA rechecks the foreground window, process and title and refuses detected password fields, protected windows, unavailable capture checks and blank images. These checks **cannot identify every secret or change inside the same app**. Assume anything the app draws can be shared with ChatGPT. Daybreak writes no image files. Your chat provider can retain submitted images independently. Use accessible controls instead if the app cannot supply a usable picture.
+
 ## Disconnect or remove
 
 Press **Ctrl+C** in the Windows console. Stop the client before switching modes. Run `./Start-Daybreak.ps1 -Forget` to remove the saved profile and sign-in link. Remove the private plugin from ChatGPT, revoke the dedicated key and remove the tunnel in Platform settings. Delete the extracted folder when finished. These steps leave existing Codex registrations alone.
 
 ## Optional local Codex alternative
 
-For an existing Codex workflow, use the ZIP's `Register-Daybreak.ps1` instead of the tunnel launcher with the Codex CLI installed. It runs `codex mcp add daybreak -- <absolute-path-to-Daybreak.Mcp.exe> --mcp` for your Windows user. A different existing registration is left intact. Review it with `codex mcp get daybreak` before replacing it. Start a new Codex conversation, check `daybreak_status` and use `daybreak_check_approval` to test the client form. This mode uses 45-second forms. Remote use of this local registration requires [Codex remote connections](https://learn.chatgpt.com/docs/remote-connections). To unregister, end the task and run `codex mcp remove daybreak`. Revoke any paired remote access separately in Connections.
+For an existing Codex workflow, use the ZIP's `Register-Daybreak.ps1` instead of the tunnel launcher with the Codex CLI installed. It runs `codex mcp add daybreak -- <absolute-path-to-Daybreak.Mcp.exe> --mcp` for your Windows user. A different existing registration is left intact. Review it with `codex mcp get daybreak` before replacing it. Start a new Codex conversation, check `daybreak_status` and use `daybreak_check_approval` to test the client form. This mode uses 45-second forms. Remote use of this local registration requires [Codex remote connections](https://learn.chatgpt.com/docs/remote-connections). For optional vision on a fresh local registration use `./Register-Daybreak.ps1 -Vision`. This adds `--vision` after `--mcp`. Existing registrations are never overwritten. To unregister, end the task and run `codex mcp remove daybreak`. Revoke any paired remote access separately in Connections.

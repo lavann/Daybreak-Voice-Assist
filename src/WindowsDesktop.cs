@@ -12,6 +12,8 @@ internal sealed class WindowsDesktop : IDesktop
     public AppChoice[] Catalogue()=>Apps().GetAwaiter().GetResult();
     public SharedWindow[] Windows()=>WindowsTargets.Windows();
     public bool Same(SharedWindow w)=>WindowsTargets.Same(w);
+    public SharedWindow? Foreground()=>WindowsTargets.Describe(GetForegroundWindow());
+    public Reply Capture(SharedWindow target,long deadline)=>WindowImage.Capture(target,deadline);
     public Reply Move(SharedWindow w,string action)=>WindowsTargets.Move(w,action);
     public Target[] Scan(SharedWindow w)=>WindowsTargets.Scan(w);
     public Reply Apply(Proposal action)=>WindowsTargets.Apply(action,CancellationToken.None);

@@ -8,10 +8,22 @@ internal static class DesktopFixture
 {
     internal static bool Run(string[] args)
     {
-        if(args.Length==0 || args[0] is not ("--test-ui" or "--sample"))return false;
+        if(args.Length==0 || args[0] is not ("--test-ui" or "--sample" or "--vision-sample"))return false;
         if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true" ||
             Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")
             throw new InvalidOperationException("Disposable hosted Windows runner required.");
+        if(args[0]=="--vision-sample")
+        {
+            using var frame=new System.Windows.Forms.Form{
+                Text="Daybreak colour fixture",ClientSize=new System.Drawing.Size(480,240),
+                BackColor=System.Drawing.Color.DarkBlue
+            };
+            frame.Controls.Add(new System.Windows.Forms.Panel{Dock=System.Windows.Forms.DockStyle.Left,
+                Width=240,BackColor=System.Drawing.Color.OrangeRed});
+            frame.Shown+=(_,_)=>frame.Activate();
+            System.Windows.Forms.Application.Run(frame);
+            return true;
+        }
         if(args[0]=="--sample")
         {
             var app=new Application();

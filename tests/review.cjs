@@ -33,7 +33,13 @@ const source=fs.readFileSync(path.join(__dirname,'../src/Review.html'),'utf8');
           }
           if(method==='tools/call'){
             window.calls.push(params);
-            send({id,result:{content:[{type:'text',text:'Decision received'}]}});
+            const content=[{type:'text',text:'Decision received'}];
+            if(action==='allow'){
+              const sample=document.createElement('canvas');
+              sample.width=80;sample.height=40;
+              content.push({type:'image',mimeType:'image/jpeg',data:sample.toDataURL('image/jpeg').split(',')[1]});
+            }
+            send({id,result:{content}});
           }
         });
         frame.srcdoc=source;
@@ -41,7 +47,8 @@ const source=fs.readFileSync(path.join(__dirname,'../src/Review.html'),'utf8');
       },{source,action});
       const app=p.frameLocator('iframe');
       await app.getByText(/Study/).waitFor();
-      assert.equal(await app.locator('img').count(),0);
+      assert.equal(await app.locator('#request img').count(),0);
+      assert.equal(await app.locator('#view').isVisible(),false);
       assert.equal(await app.locator('body').evaluate(b=>b.scrollWidth<=innerWidth),true);
       await app.locator('#allow').evaluate(b=>b.click());
       assert.deepEqual(await p.evaluate(()=>window.calls),[]);
@@ -55,6 +62,10 @@ const source=fs.readFileSync(path.join(__dirname,'../src/Review.html'),'utf8');
         await app.getByText('Decision received').waitFor();
         assert.deepEqual(await p.evaluate(()=>window.calls),[{name:'daybreak_review',arguments:{ticket:'b'.repeat(32),choice:action}}]);
         assert.equal(await button.isVisible(),false);
+        if(action==='allow'){
+          await app.locator('#view').waitFor();
+          assert.equal(await app.locator('#view').evaluate(v=>v.naturalWidth),80);
+        }else assert.equal(await app.locator('#view').isVisible(),false);
       }
       assert.deepEqual(network,[]);
       await p.close();
