@@ -11,6 +11,14 @@ Use Windows 11 x64 with the [Microsoft .NET 10 Desktop Runtime](https://dotnet.m
 
 The separate EXE download supports local use. The ZIP includes both the app and the Codex plugin.
 
+## Windows and controls
+
+Use **Share a window**, choose the exact target and press **Share**. Repeat for up to eight windows. The most recent one becomes the active target. Say “list windows”, “switch to window two”, “snap right”, “next monitor”, “restore window” or “maximise window”. With hands-free mode, prefix each command with “Daybreak”. Window titles and processes must still match. If an app changes its title, reselect it and share it again.
+
+Say “show controls” or inspect the numbered list on the PC. “Click two” and “type Hello into three” create a 30-second proposal. Review the exact proposal on the PC and choose **Allow once**. Only local requests support a spoken “confirm action”. Nothing is submitted automatically. Voice Assist cannot see every control, especially in custom-rendered windows. Use an authorised Codex Computer Use session when appropriate.
+
+Use **Stop sharing all** to clear the shared list, or **Pause all** to end the Daybreak session as well.
+
 ## Install the Codex host plugin
 
 Use a recent Windows [Codex CLI](https://developers.openai.com/codex/cli/) with plugin marketplace support. From PowerShell in the **extracted ZIP root** run the following commands.

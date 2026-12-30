@@ -79,7 +79,7 @@ internal static class Program
         Check(Rpc("initialize",new{protocolVersion="2025-06-18"}).Contains("2025-06-18"),"negotiation");
         Check(server.ProcessLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").Result==null,"notification");
         using var listing=JsonDocument.Parse(Rpc("tools/list",new{}));
-        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==8,"advertised tools");
+        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==9,"advertised tools");
         Check(Rpc("tools/call",new{name="daybreak_open_browser",arguments=new {url="bad"}}).Contains("-32602"),"strict schema");
         Check(Rpc("tools/call",new{name="daybreak_browser_control",arguments=new {action="enter"}}).Contains("-32602"),"no arbitrary key");
         Check(Rpc("tools/call",new{name="daybreak_open_app",arguments=new {name="Calculator",arguments="unexpected"}}).Contains("-32602"),"no command line");
@@ -91,6 +91,7 @@ internal static class Program
         Check(new Controls(pc,()=>0).Names.Count()==0,"no sharing across launches");
         ConversationChecks();
         InteractionChecks();
+        LayoutChecks();
         if(args.Contains("--speech")) Speech();
         if(args.Contains("--catalogue"))
         {
@@ -99,6 +100,35 @@ internal static class Program
             Check(choices.Length>0,"AppsFolder");
         }
         Console.WriteLine($"PASS {_checks} checks");
+    }
+    private static void LayoutChecks()
+    {
+        var first=new SharedWindow(1,1,2,"Example","Demo");
+        var second=new SharedWindow(2,1,2,"Example","Second");
+        var interaction=new Interaction(()=>0);
+        string? last=null;
+        bool stale=false;
+        var moves=new WindowActions(interaction,(w,a)=>{last=a;return Reply.Done("ok");},w=>!stale);
+        moves.Selected+=w=>interaction.Set(w,[]);
+        var gate=new Controls(new Fake(),()=>0);
+        gate.Features.Add(moves);
+        gate.Enable(15);
+        bool Say(string text)=>gate.Run(new("say",text),true).Ok;
+        Check(!Say("snap left"),"unshared");
+        moves.Remember(first);moves.Remember(second);
+        Check(!Say("switch to Example"),"duplicate titles");
+        Check(Say("switch to window two") && interaction.Window==second,"window selection");
+        Check(Say("snap left") && last=="left" && Say("maximize it") && last=="maximise","move selected");
+        Check(!Say("close everything"),"no destructive window commands");
+        var work=new Area(-1921,40,1921,1040);
+        var left=WindowsTargets.Arrange(work,false);
+        var right=WindowsTargets.Arrange(work,true);
+        Check(left.X==-1921 && left.Width+right.Width==1921 && left.X+left.Width==right.X &&
+              right.X+right.Width==0 && right.Y==40,"adjacent work area halves");
+        stale=true;
+        Check(!Say("snap right") && last=="maximise","changed target refused");
+        gate.Pause();
+        Check(moves.Shared.Count==0 && interaction.Window==null,"pause clears shares");
     }
     private static void InteractionChecks()
     {

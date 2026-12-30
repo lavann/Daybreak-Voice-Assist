@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 - 2026-12-30
+
+- Share up to eight windows locally. List or switch them by number and manage the selected layout from voice or Codex.
+- Snap within the monitor work area, centre on the next display, or request focus, minimise, maximise and restore. No close or terminate action.
+
 ## 0.3.0 - 2026-12-30
 
 - Share a single window and use numbered, accessible targets to propose clicks and text entry in empty fields.

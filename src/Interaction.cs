@@ -70,7 +70,7 @@ internal sealed class Interaction(Func<long> now) : IFeature
         return null;
     }
 
-    private static int Index(string value)
+    internal static int Index(string value)
     {
         if(value.StartsWith("number ",StringComparison.OrdinalIgnoreCase))value=value[7..];
         string[] words=["one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve",

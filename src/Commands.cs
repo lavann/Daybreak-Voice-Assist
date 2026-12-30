@@ -38,6 +38,7 @@ internal static class Language
         if (lower is "open it" or "launch it") return new("open-last");
         if (lower is "search for that" or "search for it") return new("search-last");
         if (Interaction.Parse(text) is { } control) return control;
+        if (WindowActions.Parse(lower) is { } layout) return layout;
         if (lower.StartsWith("add ",StringComparison.Ordinal)) return new("refine", text[4..]);
         if (lower is "scroll up" or "scroll down" or "go back" or "go forward")
             return new("browser", lower[(lower.LastIndexOf(' ') + 1)..]);

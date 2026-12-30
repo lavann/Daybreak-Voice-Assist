@@ -54,6 +54,24 @@ internal static class DesktopFixture
             if(!WindowsTargets.Scan(w).Any(t=>t.Label=="Completed") || Apply(Review(buttonTarget)))
                 throw new Exception("Changed target reused");
             Console.WriteLine("PASS real UI Automation button, empty field, password exclusion, stale target and expiry");
+            foreach(var action in new[]{"left","right","maximise","minimise","restore"})
+            {
+                if(!WindowsTargets.Move(w,action).Ok)throw new Exception("Window action unavailable "+action);
+                Thread.Sleep(300);
+                var element=AutomationElement.FromHandle(w.Handle);
+                var pattern=(WindowPattern)element.GetCurrentPattern(WindowPattern.Pattern);
+                var state=pattern.Current.WindowVisualState;
+                if(action=="maximise" && state!=WindowVisualState.Maximized ||
+                    action=="minimise" && state!=WindowVisualState.Minimized ||
+                    action=="restore" && state==WindowVisualState.Minimized)throw new Exception("Unexpected state "+state);
+                if(action is "left" or "right")
+                {
+                    var bounds=element.Current.BoundingRectangle;
+                    if((bounds.Left+bounds.Width/2<SystemParameters.PrimaryScreenWidth/2)!=(action=="left"))
+                        throw new Exception("Wrong half");
+                }
+            }
+            Console.WriteLine("PASS shared window placement and state changes");
             return true;
         }
         finally

@@ -122,7 +122,7 @@ public partial class MainWindow : Window
         if (_closed.IsCancellationRequested) return;
         _control.Prune();
         if (_listener!=null && Environment.TickCount64>=_listenUntil) StopMic();
-        if ((_listener!=null || _control.Active || _interaction.Window!=null) && !new WindowsDesktop().Unlocked)
+        if ((_listener!=null || _control.Active || _windows.Shared.Count!=0) && !new WindowsDesktop().Unlocked)
         { Pause();return; }
         State.Text=_control.Active?$"On · {_control.Minutes} min":"Paused";
         Duration.IsEnabled=!_control.Active;

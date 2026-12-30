@@ -7,6 +7,7 @@ namespace Daybreak.Voice;
 public partial class MainWindow
 {
     private readonly Interaction _interaction=new(()=>Environment.TickCount64);
+    private WindowActions _windows=null!;
     private Window? _sharing;
     private ComboBox? _windowPicker;
     private TextBlock? _currentWindow;
@@ -17,6 +18,9 @@ public partial class MainWindow
     private void SetupInteraction()
     {
         _control.Features.Add(_interaction);
+        _windows=new(_interaction,WindowsTargets.Move,WindowsTargets.Same);
+        _control.Features.Add(_windows);
+        _windows.Selected+=w=>LoadTargets(w);
         _interaction.Changed+=UpdateReview;
         _interaction.ConfirmLocal+=()=>ApplyReview(true);
         _interaction.RefreshRequested+=()=>LoadTargets(_interaction.Window);
@@ -29,7 +33,8 @@ public partial class MainWindow
         if(window==null) _operation?.Cancel();
         Share.Content=window==null?"Share a window":"Window shared";
         Share.Foreground=(Brush)FindResource(window==null?"Ink":"Mint");
-        if(_currentWindow!=null)_currentWindow.Text=window==null?"No window shared":window.ToString();
+        if(_currentWindow!=null)_currentWindow.Text=window==null?"No window selected":window+
+            Environment.NewLine+string.Join("  ·  ",_windows.Shared.Select((item,i)=>$"{i+1} {item.App}"));
         if(_targetList!=null)_targetList.Text=string.Join(Environment.NewLine,
             _interaction.Targets.Select((t,i)=>$"{i+1}   {t.Description}"));
         ReviewPanel.Visibility=draft==null?Visibility.Collapsed:Visibility.Visible;
@@ -50,8 +55,8 @@ public partial class MainWindow
         };
         var root=new DockPanel{Margin=new Thickness(20)};
         var top=new StackPanel();
-        top.Children.Add(new TextBlock{Text="Choose one window",FontWeight=FontWeights.SemiBold,FontSize=21});
-        top.Children.Add(new TextBlock{Text="Share visible button and field names with Voice Assist and enabled Codex clients. A click or text entry needs approval. Avoid sensitive windows.",
+        top.Children.Add(new TextBlock{Text="Share windows",FontWeight=FontWeights.SemiBold,FontSize=21});
+        top.Children.Add(new TextBlock{Text="Each shared window allows layout changes and shares visible button and field names with enabled Codex clients. Up to eight windows. Clicks and typing need approval. Avoid sensitive windows.",
             Style=(Style)FindResource("Note"),Margin=new Thickness(0,7,0,12)});
         _windowPicker=new ComboBox{MinHeight=34,MaxDropDownHeight=230,Padding=new Thickness(7)};
         top.Children.Add(_windowPicker);
@@ -64,7 +69,7 @@ public partial class MainWindow
         var share=Action("Share",(_,_)=>LoadTargets(_windowPicker.SelectedItem as SharedWindow));
         share.Style=(Style)FindResource("Primary");
         Action("Refresh",async(_,_)=>{await Populate(w);LoadTargets(_interaction.Window);});
-        Action("Stop sharing",(_,_)=>{StopMic();_interaction.Clear();});
+        Action("Stop sharing all",(_,_)=>{StopMic();_windows.Clear();});
         top.Children.Add(actions);
         _currentWindow=new TextBlock{Foreground=(Brush)FindResource("Mint"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8)};
         top.Children.Add(_currentWindow);
@@ -97,7 +102,7 @@ public partial class MainWindow
         _scanning=true;
         try
         {
-            if (_interaction.Window!=window) StopMic();
+            if (_interaction.Window==null) StopMic();
             _interaction.Clear();
             var revision=_interaction.Revision;
             if (_currentWindow!=null)_currentWindow.Text="Checking the window…";
@@ -105,6 +110,7 @@ public partial class MainWindow
             if (_closed.IsCancellationRequested || _interaction.Revision!=revision) return;
             if (!WindowsTargets.Same(window))
             { UpdateReview(); Inform("WINDOW","The window changed. Choose it again.");return; }
+            _windows.Remember(window);
             _interaction.Set(window,controls);
             Inform("WINDOW",$"Shared {window.App}. Found {controls.Length} supported controls.");
         }

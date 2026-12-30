@@ -40,6 +40,13 @@ internal static class VoiceInput
                 var local=Phrase();
                 local.Append(new Choices("show controls","refresh controls","confirm action","cancel action"));
                 engine.LoadGrammar(new Grammar(local){Name="Window controls"});
+                var layout=Phrase();
+                var words=new List<string>{"list windows","minimise window","maximise window","restore window",
+                    "snap left","snap right","next monitor","focus window"};
+                foreach (var number in new[]{"one","two","three","four","five","six","seven","eight"})
+                    words.Add("switch to window "+number);
+                layout.Append(new Choices(words.ToArray()));
+                engine.LoadGrammar(new Grammar(layout){Name="Window layout"});
             }
             if (wake || hasContext)
             {
