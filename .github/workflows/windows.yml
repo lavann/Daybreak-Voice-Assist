@@ -27,12 +27,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'Desktop fixture failed' }
           $version=([xml](Get-Content src/Daybreak.VoiceAssist.csproj -Raw)).Project.PropertyGroup.Version
           "folder=artifacts/v$version" >> $env:GITHUB_OUTPUT
-      - name: Test the packaged desktop and plugin
+      - name: Verify packaged stdio server, approvals and Windows actions
         shell: pwsh
         run: ./scripts/Test-Package.ps1 -Directory ${{ steps.build.outputs.folder }} -Desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: voice-assist-windows
+          name: daybreak-mcp-windows
           path: ${{ steps.build.outputs.folder }}/
           if-no-files-found: error
           retention-days: 10

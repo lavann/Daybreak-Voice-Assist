@@ -43,7 +43,7 @@ internal static class DesktopFixture
             if(w==null || list.Any(t=>t.Label=="Hidden example"))throw new Exception("Window isolation or password check failed");
             var field=list.Single(t=>t.Label=="Sample field" && t.Entry);
             var buttonTarget=list.Single(t=>t.Label=="Press sample" && !t.Entry);
-            Proposal Review(Target t,string text="")=>new(w,t,text,true,Guid.NewGuid(),Environment.TickCount64+10000);
+            Proposal Review(Target t,string text="")=>new(w,t,text,Environment.TickCount64+10000);
             bool Apply(Proposal p)=>WindowsTargets.Apply(p,CancellationToken.None).Ok;
             if(Apply(Review(buttonTarget with {Id="expired"})) || Apply(Review(field,"test") with {Until=0}))
                 throw new Exception("Stale review accepted");

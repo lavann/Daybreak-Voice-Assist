@@ -1,74 +1,89 @@
-# Connect a Windows PC
+# Connect another Windows PC to your Android tablet
 
-Use Windows 11 x64 with the [Microsoft .NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) for the release build. Install the Windows English speech pack if you plan to speak directly to the PC. The Windows app also accepts typed commands.
+Use the **ChatGPT app** as your interface. Install Daybreak only on the Windows PC you want to control. Keep using one **Codex conversation on that host** for commands, approvals and follow-ups. An ordinary cloud chat does not automatically inherit the PC's tools.
 
-## Local voice
+## 1. Prepare the Windows host once
 
-1. Download the ZIP from [Releases](https://github.com/lavann/Daybreak-Voice-Assist/releases) and extract it to a permanent directory. Keep the hidden `.agents` folder. Verify the ZIP against SHA256SUMS.txt with `Get-FileHash`.
-2. Open `Daybreak.VoiceAssist.exe` at the top of the extracted folder. The microphone and Codex control both start off.
-3. Click the microphone and say “Open browser”. For a sequence, check **Hands-free**, click the microphone and say “Daybreak open browser”, then “Daybreak search for Minecraft”. Allow a pause between instructions. Say “Daybreak stop listening” or use **Pause all** to stop this app.
-4. Check **Allowed apps**. Click a name to remove it. Add installed apps from the drop-down only if you want both local voice and authorised Codex sessions to be able to launch them. App choices reset when the window closes.
+Use Windows 11 x64, the current [ChatGPT desktop app](https://chatgpt.com/download), the [Windows Codex CLI](https://developers.openai.com/codex/cli/) and the [Microsoft .NET 10 Desktop Runtime for x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Use the same Windows account and local Codex configuration for the CLI and desktop app. Run as a normal user in Windows PowerShell, outside WSL.
 
-The separate EXE download supports local use. The ZIP includes both the app and the Codex plugin.
+Download the **Windows ZIP** and **SHA256SUMS.txt** from the [v2.0.0 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.0.0) into Downloads. Compare the ZIP digest with the published checksum before running anything. The binary is unsigned. If upgrading from v1, close the old app and remove its plugin first using the [v1 removal instructions](https://github.com/lavann/Daybreak-Voice-Assist/blob/v1.0.0/SETUP.md#stop-and-remove).
 
-Say “What can I say?” for help. **Speak local replies** optionally reads local feedback with Windows text-to-speech. During spoken feedback Voice Assist closes its recogniser. It only resumes an existing hands-free session if its original deadline is still valid. Stop listening, lock or pause to cancel. Spoken replies can be audible to bystanders.
-
-## Windows and controls
-
-Use **Share a window**, choose the exact target and press **Share**. Repeat for up to eight windows. The most recent one becomes the active target. Say “list windows”, “switch to window two”, “snap right”, “next monitor”, “restore window” or “maximise window”. With hands-free mode, prefix each command with “Daybreak”. Window titles and processes must still match. If an app changes its title, reselect it and share it again.
-
-Say “show controls” or inspect the numbered list on the PC. “Click two” and “type Hello into three” create a 30-second proposal. Review the exact proposal on the PC and choose **Allow once**. Only local requests support a spoken “confirm action”. Nothing is submitted automatically. Voice Assist cannot see every control, especially in custom-rendered windows. Use an authorised Codex Computer Use session when appropriate.
-
-After a Codex request, ask “review status” on the same connection. Check the target app after dispatch. A completed invocation reports that Windows accepted the action. The next page or business outcome still needs verification.
-
-Use **Stop sharing all** to clear the shared list, or **Pause all** to end the Daybreak session as well.
-
-## Install the Codex host plugin
-
-Use a recent Windows [Codex CLI](https://developers.openai.com/codex/cli/) with plugin marketplace support. From PowerShell in the **extracted ZIP root** run the following commands.
+The following block assumes both downloads are in your normal Downloads folder. It stops if a destination already exists. The checksum compares the two downloaded files. It does not verify publisher identity.
 
 ```powershell
-codex plugin marketplace add (Get-Location).Path
-codex plugin add daybreak-voice@harten-daybreak
+$ErrorActionPreference = 'Stop'
+$downloads = Join-Path $env:USERPROFILE 'Downloads'
+$archive = 'Daybreak-MCP-v2.0.0-win-x64.zip'
+$zip = Join-Path $downloads $archive
+$sums = Get-Content -LiteralPath (Join-Path $downloads 'SHA256SUMS.txt')
+$sum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+if ($sums -notcontains "$sum  $archive") { throw 'ZIP checksum mismatch' }
+$target = Join-Path $env:LOCALAPPDATA 'Harten\Daybreak-MCP\2.0.0'
+if (Test-Path -LiteralPath $target) { throw 'Destination already exists' }
+Expand-Archive -LiteralPath $zip -DestinationPath $target
+Set-Location -LiteralPath $target
+codex --version
+if ($LASTEXITCODE) { throw 'Check the Codex CLI' }
+dotnet --list-runtimes | Select-String 'Microsoft.WindowsDesktop.App 10\.'
+if (-not (dotnet --list-runtimes | Select-String 'Microsoft.WindowsDesktop.App 10\.')) {
+    throw 'Install the .NET 10 Desktop Runtime (x64)'
+}
+& .\Register-Daybreak.ps1
+codex mcp get daybreak
 ```
 
-Check the plugin in your desktop client and enable it if required. Restart the client after saving work if it hasn't picked up the plugin. Start a fresh task on the host and ask “Use Daybreak Voice to check whether my PC is online”. The status command should report that controls are paused. If the tools are missing, check that you installed the built ZIP and the host selected in Codex is this Windows PC.
-
-## From a phone, tablet or laptop
-
-1. On the Windows host, open the desktop app’s **Settings → Connections → Control this PC**. Choose **Set up** or **Add**. Scan the QR code on your device and finish account verification. Use the same account and workspace. Pair each supported device separately.
-2. Select the connected PC in **Codex** or **Remote** in the mobile app. For a supported laptop use **Settings → Connections → Control other devices**. Available controls vary by client and workspace. See [Remote connections](https://learn.chatgpt.com/docs/remote-connections).
-3. On the PC, check the listed apps and choose **Enable** for a limited session. Leave Voice Assist running. This allows the Daybreak tools for local Codex clients in your Windows session. It does not restrict access to one particular phone.
-4. Use [voice chat](https://learn.chatgpt.com/docs/features/voice) where available, or use your device keyboard’s dictation to send the request in the same Codex task. Say “Use Daybreak Voice to open my browser”, then “Search for Minecraft”.
-5. For screen reading, clicks and text entry, review **Settings → Computer use** separately on the host. Ask “Use Computer Use to read the results. Tell me which one is the official site.” Approve access only to apps you intend to share. Keep Windows awake, unlocked and visible. Don't use the keyboard and mouse at the same time as Computer Use.
-
-Voice Assist has no public listener, independent mobile app or remote unlock feature. Pairing and voice availability depend on OpenAI’s supported host and client features. Windows speech recognition runs on the host for local commands. Voice, prompts and approvals sent using Codex use your existing service and account limits. Search phrases go to Google. Visual work is governed by [Computer Use permissions](https://learn.chatgpt.com/docs/computer-use).
-
-## Phone and tablet controls
-
-Ask “Show the Daybreak Voice Remote” in a connected task. Hosts that render MCP Apps can show the touch panel. Pick a shortcut or use keyboard dictation. Review the words, then tap **Send to PC**. **Host linked** means the panel has connected to its MCP host. Use **Status** to check the Windows bridge and whether it is enabled.
-
-If the host does not display the panel, use voice or keyboard dictation in the paired Codex task. You can also open the ZIP’s self-contained **Voice-Remote.html** on your device and use **Copy prompt**. The standalone file is a composer with no network access. Paste the prompt into the connected task yourself. It cannot send commands or pause the PC directly.
-
-## Talking to the Harts
-
-Choose **Agents → Load names** on the PC. Select an indexed Codex conversation, give it a unique name such as **Hart 21** or **Studio**, then choose **Share**. Sharing is in memory until pause or exit. Daybreak Private display disables this integration. Index and session discovery use your local `CODEX_HOME`. No message is sent to a Hart during setup.
-
-Try “list agents”, “status of Hart 21”, “read Hart 21” and “open agent Hart 21”. The reader checks the exact thread identity and looks for public updates in the last 384 KiB. A turn marker is not proof that a task is currently running. By default only status is returned. Excerpts need separate consent and may include private information even with filtering.
-
-“Ask Hart 21 what needs review?” prepares a two-minute draft. Review it in **Agents**. **Open chat and copy draft** opens the conversation and replaces the clipboard. Check the destination and send it yourself in Codex. The remote cannot press this button through the bridge.
-
-## Stop and remove
-
-Use **Pause all** or **Ctrl+Alt+F12** if the shortcut is shown. Closing the window ends the local bridge. Locking Windows, switching sessions or suspending the PC pauses the app. The bridge cannot enable itself.
-
-To stop remote access, separately disconnect the device in **Settings → Connections**, end the Codex task and review Computer Use permissions. Pausing Daybreak does not revoke those separate capabilities.
-
-Remove the local plugin and its dedicated marketplace before deleting the extracted folder.
+If Windows policy restricts downloaded scripts, leave that policy in place. In the extracted directory, run `codex mcp list` and check there is no existing server called `daybreak`. Then register directly with the CLI.
 
 ```powershell
-codex plugin remove daybreak-voice@harten-daybreak
-codex plugin marketplace remove harten-daybreak
+codex mcp add daybreak -- (Resolve-Path -LiteralPath .\Daybreak.Mcp.exe).Path --mcp
+codex mcp get daybreak
 ```
 
-For an update, remove the old plugin and marketplace, exit the old app, extract the new ZIP, and repeat setup. Both executable copies must be the same build.
+Keep this folder in place. **Codex starts the local server automatically over standard input and output.** Double-clicking the EXE, running a terminal continuously, installing a service and opening network ports are unnecessary. Start a fresh local Codex task after registration. If it cannot see the tools, restart the desktop client after saving work.
+
+## 2. Pair the tablet with this host once
+
+1. On the Windows PC, sign in to the ChatGPT desktop app and go to **Settings → Connections → Control this PC**. Select **Set up** or **Add** and follow the verification steps.
+2. Use the Android tablet to scan the displayed QR code. Complete sign-in with the same account and workspace. If the PC is already paired, use the existing connection.
+3. In ChatGPT on the tablet, open **Codex** or **Remote**, select that Windows PC, and open or start a Codex conversation there. Keep the PC awake, online and unlocked. Do not disable the Windows lock screen to accomplish this.
+
+See [OpenAI remote connections](https://learn.chatgpt.com/docs/remote-connections). Pairing, elicitation forms and voice support vary by client and workplace policy. If voice chat is unavailable, use the Android keyboard microphone to dictate into this same conversation.
+
+## 3. Check tablet approvals without changing Windows
+
+Use this first message in the connected conversation.
+
+> Use the daybreak MCP tools on this connected PC. Only do what I explicitly ask. Use daybreak_status, then call daybreak_check_approval once. Do not use a different tool to bypass a declined or unavailable approval.
+
+- Look for `desktopAvailable` and `formSupport` in the result. The latter means the host advertises forms. It does not prove your tablet can display one.
+- **Decline the first test** on the tablet. The result should report no action. Ask to repeat the test. Check **Allow this action once** and accept the second test. Both tests leave the PC unchanged.
+- If the review never reaches your tablet, an automatic reviewer answers it, or you cannot decline it, **stop at this test**. Check the connected host, account, current app versions and workspace policies. Keep approvals routed to a person. A regular typed “yes” cannot replace the form. Never ask Codex to click its own approval.
+- Daybreak asks for each action separately. Confirm the host name, target and exact action within 45 seconds. A host policy may show an additional prompt. Windows can still require physical sign-in, elevation or other protected input.
+
+## 4. Continue in the same chat
+
+> Open my default browser.
+
+> Search for Minecraft.
+
+> Scroll down one page.
+
+> List my windows, then put the browser on the right.
+
+> Show the buttons in that browser window. Wait for me to pick one.
+
+> Click the button labelled Downloads.
+
+> Open Minecraft.
+
+Codex should use the result IDs from this session and re-list targets if needed. Opening a search may create a new tab. The browser must be in front for navigation. Some games, canvas views and browser pages expose few accessible controls. Do not use these tools for passwords, payments or sensitive data. They do not unlock a PC.
+
+## Disconnect
+
+Stop the task and revoke the tablet's access in the host's **Settings → Connections**. To remove Daybreak from the host configuration, run the following as the Windows account that registered it.
+
+```powershell
+codex mcp remove daybreak
+```
+
+End existing tasks or restart the desktop client before removing the extracted directory. Registration applies to this Windows user's Codex host, not exclusively to one tablet or chat. The server relies on a trusted MCP client for the user's decision. It cannot authenticate a particular device independently.

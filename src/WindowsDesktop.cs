@@ -9,6 +9,13 @@ namespace Daybreak.Voice;
 
 internal sealed class WindowsDesktop : IDesktop
 {
+    public AppChoice[] Catalogue()=>Apps().GetAwaiter().GetResult();
+    public SharedWindow[] Windows()=>WindowsTargets.Windows();
+    public bool Same(SharedWindow w)=>WindowsTargets.Same(w);
+    public Reply Move(SharedWindow w,string action)=>WindowsTargets.Move(w,action);
+    public Target[] Scan(SharedWindow w)=>WindowsTargets.Scan(w);
+    public Reply Apply(Proposal action)=>WindowsTargets.Apply(action,CancellationToken.None);
+
     public bool Unlocked
     {
         get
@@ -34,7 +41,7 @@ internal sealed class WindowsDesktop : IDesktop
             try { ReadApps(found); }
             catch (Exception e) when (e is not OutOfMemoryException) { }
             // Identical display names cannot safely resolve a spoken choice.
-            result.TrySetResult(found.GroupBy(a=>Language.Normal(a.Name),StringComparer.OrdinalIgnoreCase)
+            result.TrySetResult(found.GroupBy(a=>a.Name.Trim(),StringComparer.OrdinalIgnoreCase)
                 .Where(g=>g.Count()==1).Select(g=>g.First()).OrderBy(a=>a.Name).ToArray());
         }) { IsBackground=true, Name="Voice Assist app discovery" };
         thread.SetApartmentState(ApartmentState.STA);
@@ -70,11 +77,17 @@ internal sealed class WindowsDesktop : IDesktop
         catch (Exception e) when (Unavailable(e)) { return false; }
     }
 
-    public Reply Navigate(string action)
+    public SharedWindow? Browser()
+    {
+        var window=WindowsTargets.Describe(GetForegroundWindow());
+        return window?.App.ToLowerInvariant() is "chrome" or "msedge" or "firefox" or "brave" ? window : null;
+    }
+
+    public Reply Navigate(SharedWindow browser,string action)
     {
         var hwnd=GetForegroundWindow();
         const string refused="Bring Chrome, Edge, Firefox or Brave to the foreground and try again.";
-        if (hwnd==0 || GetWindowThreadProcessId(hwnd,out int pid)==0) return Reply.Fail(refused);
+        if (hwnd==0 || hwnd!=browser.Handle || !Same(browser) || GetWindowThreadProcessId(hwnd,out int pid)==0) return Reply.Fail(refused);
         try
         {
             using var process=Process.GetProcessById(pid);
@@ -146,7 +159,7 @@ internal sealed class WindowsDesktop : IDesktop
     {
         const uint hidden = 0x80000;
         if (item.GetAttributes(hidden, out var attributes) >= 0 && (attributes & hidden) != 0) return;
-        if (item.GetDisplayName(0, out string name) < 0 || string.IsNullOrWhiteSpace(name) || !Language.Allowed(name)) return;
+        if (item.GetDisplayName(0, out string name) < 0 || !Commands.Plain(name,100)) return;
         if (SHGetIDListFromObject(item, out nint list) < 0 || list == 0) return;
         try
         {

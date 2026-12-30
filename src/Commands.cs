@@ -1,175 +1,181 @@
+using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Daybreak.Voice;
 
-internal sealed record Call(string Action, string Value = "", Guid Channel = default);
-internal sealed record Reply(bool Ok, string Message)
+internal sealed record AppChoice(string Name, byte[] ShellId);
+internal sealed record SharedWindow(nint Handle,int Process,long Started,string App,string Caption);
+internal sealed record Target(string Id,string Label,bool Entry);
+internal sealed record Proposal(SharedWindow Window,Target Target,string Text,long Until);
+internal sealed record Reply(bool Ok,string Message)
 {
-    internal static Reply Fail(string message) => new(false, message);
-    internal static Reply Done(string message) => new(true, message);
+    internal static Reply Fail(string message)=>new(false,message);
+    internal static Reply Done(string message)=>new(true,message);
+    internal static Reply Data(object value)=>Done(JsonSerializer.Serialize(value));
 }
-
-internal static class Language
-{
-    internal const int Limit = 320;
-    private static readonly Regex Spaces = new(@"\s+", RegexOptions.NonBacktracking);
-    internal static string Normal(string text) => Spaces.Replace(text.Trim(), " ");
-    internal static bool Allowed(string? value) => value is { Length: > 0 and <= Limit } &&
-        !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
-    internal static string AppName(string label) => Normal(label).ToLowerInvariant() switch
-    {
-        "mine craft" or "minecraft" or "minecraft launcher" or "mine craft launcher" => "Minecraft",
-        "the calculator" => "Calculator",
-        _ => Normal(label)
-    };
-
-    internal static Call? Parse(string? speech, bool requireWakeWord = false)
-    {
-        if (!Allowed(speech)) return null;
-        string text = Normal(speech!);
-        if (text.StartsWith("Daybreak ", StringComparison.OrdinalIgnoreCase)) text = text[9..].TrimStart();
-        else if (requireWakeWord) return null;
-        if(!text.StartsWith("type ",StringComparison.OrdinalIgnoreCase)) text=text.TrimEnd('.', '!', ' ');
-        string lower = text.ToLowerInvariant();
-        if (lower is "stop listening" or "stop" or "pause" or "pause control") return new("pause");
-        if (lower is "status" or "are you online") return new("status");
-        if (lower is "help" or "what can i say" or "what can i say?") return new("help");
-        if (lower is "forget that" or "clear context") return new("forget");
-        if (lower is "do that again" or "repeat that" or "again") return new("repeat");
-        if (lower is "open it" or "launch it") return new("open-last");
-        if (lower is "search for that" or "search for it") return new("search-last");
-        if (Interaction.Parse(text) is { } control) return control;
-        if (WindowActions.Parse(lower) is { } layout) return layout;
-        if (Agents.Parse(text) is { } agent) return agent;
-        if (lower.StartsWith("add ",StringComparison.Ordinal)) return new("refine", text[4..]);
-        if (lower is "scroll up" or "scroll down" or "go back" or "go forward")
-            return new("browser", lower[(lower.LastIndexOf(' ') + 1)..]);
-        foreach (string prefix in new[] {"search the web for ", "search for ", "look up ", "search "})
-            if (lower.StartsWith(prefix, StringComparison.Ordinal) && text.Length > prefix.Length)
-                return new("search", text[prefix.Length..]);
-        foreach (string prefix in new[] {"open ", "start ", "launch "})
-        {
-            if (!lower.StartsWith(prefix, StringComparison.Ordinal)) continue;
-            string name = text[prefix.Length..];
-            if (name.ToLowerInvariant() is "browser" or "the browser" or "my browser" or "default browser"
-                or "the default browser" or "my default browser" or "web browser" or "the web browser")
-                return new("web");
-            return new("app", AppName(name));
-        }
-        return null;
-    }
-
-    internal static Uri Web(string query) => new(query.Length == 0 ? "https://www.google.com/" :
-        "https://www.google.com/search?q=" + Uri.EscapeDataString(query));
-
-    internal static bool Confident(Call command, float confidence, bool handsFree) =>
-        confidence >= (command.Action == "pause" ? .55f :
-            handsFree ? .72f : command.Action == "web" ? .60f : .68f);
-}
-
-internal sealed record AppChoice(string Name, byte[] ShellId)
-{
-    public override string ToString() => Name;
-}
+internal sealed record Plan(string Review,Func<long,Reply> Apply);
 
 internal interface IDesktop
 {
     bool Unlocked { get; }
+    AppChoice[] Catalogue();
     bool Start(AppChoice app);
     bool Web(Uri address);
-    Reply Navigate(string action);
+    SharedWindow? Browser();
+    Reply Navigate(SharedWindow browser,string action);
+    SharedWindow[] Windows();
+    bool Same(SharedWindow window);
+    Target[] Scan(SharedWindow window);
+    Reply Move(SharedWindow window,string action);
+    Reply Apply(Proposal proposal);
 }
 
-// Authority lives in the visible desktop window. Neither a model nor a
-// transcript can enrol applications, start listening or grant itself access.
-internal sealed partial class Controls(IDesktop desktop, Func<long> now)
+internal sealed class Commands(IDesktop desktop, Func<long> now, IEnumerable<string>? extraApps=null)
 {
-    private long _expiry;
-    internal List<IFeature> Features { get; } = [];
-    private readonly Dictionary<string, AppChoice> _apps = new(StringComparer.OrdinalIgnoreCase);
-    internal IEnumerable<string> Names => _apps.Keys.OrderBy(s => s, StringComparer.OrdinalIgnoreCase);
-    internal bool Active => _expiry > now();
-    internal int Minutes => (int)Math.Ceiling(Math.Max(0,_expiry-now()) / 60000d);
-    internal void Enable(int minutes)
+    internal static readonly string[] Defaults=["Calculator","Notepad","Paint","Minecraft Launcher","Minecraft",
+        "Minecraft for Windows","Microsoft Edge","Firefox","Google Chrome","Word","Excel","PowerPoint","Spotify","Photos"];
+    private readonly HashSet<string> _allowed=new(Defaults.Concat(extraApps??[]),StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string,SharedWindow> _windows=[];
+    private readonly Dictionary<string,(SharedWindow Window,Target Target)> _controls=[];
+    private long _expires;
+    internal bool Available=>desktop.Unlocked;
+    internal static bool Plain(string? value,int limit=320) => !string.IsNullOrWhiteSpace(value) &&
+        value.Length<=limit && !value.Any(c=>char.IsControl(c) || char.GetUnicodeCategory(c) is
+            UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator);
+
+    // Untrusted window captions, app names, labels and text are displayed as
+    // quoted data. Escape markup so a title cannot turn into a link or button.
+    private static readonly JsonSerializerOptions Display=new()
+        {Encoder=System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All)};
+    private static string Quote(string text)=>JsonSerializer.Serialize(text,Display).Replace("*","\\u002a")
+        .Replace("[","\\u005b").Replace("]","\\u005d").Replace("_","\\u005f");
+    private static string Describe(SharedWindow w)=>$"{Quote(w.App)} window {Quote(w.Caption)}";
+    private static readonly Regex Sensitive=new(@"(?:\b(?:bearer|password|passcode|secret|token|api.?key|private key)\b|(?:\d[ -]?){13,}|[a-z0-9_/-]{36,})",
+        RegexOptions.NonBacktracking|RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+    private static string Key()=>Guid.NewGuid().ToString("N")[..16];
+    private static string Field(JsonElement args,string key) => args.ValueKind==JsonValueKind.Object &&
+        args.TryGetProperty(key,out var value) && value.ValueKind==JsonValueKind.String ? value.GetString()??"" : "";
+    private static void Require(bool ok,string why)
     {
-        if (minutes is not (15 or 60 or 240) || !desktop.Unlocked) return;
-        if (_expiry!=0) Pause();
-        _history.Clear();
-        _expiry = now() + 60000L * minutes;
+        if(!ok)throw new ArgumentException(why);
     }
-    internal void Pause()
+
+    internal void Clear()
     {
-        _expiry=0;
-        _history.Clear();
-        foreach (var feature in Features) feature.Clear();
+        _windows.Clear();
+        _controls.Clear();
+        _expires=0;
     }
-    internal void Share(AppChoice app) => _apps[Language.AppName(app.Name)] = app;
-    internal void Remove(string name) => _apps.Remove(name);
-    internal void Defaults(IReadOnlyList<AppChoice> available)
+
+    internal Plan Prepare(string name,JsonElement args)
     {
-        foreach (string name in new[] { "Calculator", "Notepad", "Paint", "Minecraft Launcher", "Minecraft" })
+        if(now()>=_expires)Clear();
+        if(!Available){ Clear();throw new ArgumentException("The active Windows desktop must be unlocked."); }
+        switch(name)
         {
-            if (name == "Minecraft" && _apps.ContainsKey(name)) continue;
-            var matches = available.Where(a => a.Name.Equals(name,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
-            if (matches.Length == 1) Share(matches[0]);
+            case "daybreak_check_approval":
+                return new("Test approval only. Nothing on the PC will change.",_=>Reply.Done("Approval received. No PC action was taken."));
+            case "daybreak_open_browser":
+                return new("Open the Google home page in the default Windows browser?",_=>Web(""));
+            case "daybreak_search_web":
+                string phrase=Field(args,"query");
+                Require(Plain(phrase) && !Sensitive.IsMatch(phrase),"Use a short non-sensitive search phrase.");
+                return new($"Send this exact search to Google in the default browser?\n{Quote(phrase)}",_=>Web(phrase));
+            case "daybreak_open_app":
+                return Launch(Field(args,"name"));
+            case "daybreak_browser_control":
+                var browser=desktop.Browser()??throw new ArgumentException("No supported browser is in front.");
+                var navigation=Field(args,"action");
+                Require(navigation is "up" or "down" or "back" or "forward","Invalid navigation.");
+                return new($"Navigate {navigation} in {Describe(browser)}?",_=>
+                    desktop.Browser()==browser ? desktop.Navigate(browser,navigation) : Reply.Fail("Foreground browser changed."));
+            case "daybreak_windows":
+                return new("Share up to 40 eligible window titles and app names with this conversation? Titles may contain private information.",_=>ListWindows());
+            case "daybreak_window":
+            case "daybreak_controls":
+                string windowId=Field(args,"window");
+                var selected=_windows.GetValueOrDefault(windowId)??throw new ArgumentException("List windows again to select a current window.");
+                if(name=="daybreak_controls")
+                    return new($"Share up to 24 accessible button and field labels in {Describe(selected)}? Labels may be private.",_=>
+                        Valid(selected) ? ListControls(selected) : Reply.Fail("Window changed or expired."));
+                string layout=Field(args,"action");
+                Require(layout is "focus" or "minimise" or "maximise" or "restore" or "left" or "right" or "next","Invalid layout.");
+                string verb=layout switch {"left"=>"Snap left","right"=>"Snap right","next"=>"Move to next display",_=>layout};
+                return new($"{verb} · {Describe(selected)}?",_=>Valid(selected)?desktop.Move(selected,layout):Reply.Fail("Window changed or expired."));
+            case "daybreak_click":
+            case "daybreak_type":
+                Require(_controls.TryGetValue(Field(args,"control"),out var pair),"List controls again to select a current control.");
+                bool typing=name=="daybreak_type";
+                Require(pair.Target.Entry==typing,"This control does not support that action.");
+                string text=typing?Field(args,"text"):"";
+                Require(!typing || Plain(text) && !Sensitive.IsMatch(text),"Use short plain text. Do not enter secrets.");
+                string prompt=typing?$"Set empty field {Quote(pair.Target.Label)} to {Quote(text)} without submitting":
+                    $"Invoke {Quote(pair.Target.Label)}";
+                return new($"{prompt} in {Describe(pair.Window)}?",deadline=>
+                {
+                    _controls.Clear();
+                    return Valid(pair.Window) ? desktop.Apply(new(pair.Window,pair.Target,text,Math.Min(deadline,_expires))) :
+                        Reply.Fail("Window changed or expired.");
+                });
+            default:throw new ArgumentException("Unknown tool.");
         }
     }
 
-    internal Reply Run(Call call, bool fromCodex)
+    private bool Valid(SharedWindow w) => now()<_expires && desktop.Same(w);
+    private Reply Web(string text)
     {
-        Prune();
-        if (!desktop.Unlocked) { Pause(); return Reply.Fail("This Windows session is unavailable. Resume locally."); }
-        var channel=fromCodex ? call.Channel : Guid.Empty;
-        if (call.Action=="say")
-        {
-            if (Language.Parse(call.Value) is not { } parsed)
-                return Reply.Fail("I didn't recognise that command. Try open browser or search for a topic.");
-            call=parsed;
-        }
-        if (call.Action == "status" && call.Value == "")
-            return Reply.Done(Active ? $"Voice Assist is online. Codex control has {Minutes} minutes left. Apps: {string.Join(", ",Names)}." :
-                "Voice Assist is online. Codex control is paused. Enable it on the Windows PC.");
-        if (fromCodex && !Active) return Reply.Fail("Codex control is paused. Enable it on the PC.");
-        if (call.Action=="help")
-            return Reply.Done("Say open browser, search for a topic, add a word, or repeat that. Share a window for snap left and show controls. Share agents to ask for status.");
-        if (call.Action == "pause" && call.Value == "") { Pause(); return Reply.Done("Daybreak control paused."); }
-        if (call.Action=="forget") { _history.Remove((fromCodex,channel)); return Reply.Done("Conversation context cleared."); }
-        if (call.Action is "repeat" or "open-last" or "search-last" or "refine")
-        {
-            if (Resolve(call,fromCodex,channel) is not { } resolved)
-                return Reply.Fail("Please name the app or search topic. Context lasts five minutes.");
-            call=resolved;
-        }
-        foreach(var feature in Features)
-            if (feature.Try(call,fromCodex,channel) is { } result) return result;
-        var reply=Execute(call);
-        if (reply.Ok && call.Action is "app" or "web" or "search" or "browser")
-            Remember(call,fromCodex,channel);
-        return reply;
+        var address=new Uri(text.Length==0?"https://www.google.com/":"https://www.google.com/search?q="+Uri.EscapeDataString(text));
+        return desktop.Web(address)?Reply.Done("Request dispatched to the default browser. Page contents are unverified."):
+            Reply.Fail("Windows could not open the browser.");
     }
 
-    private Reply Execute(Call call)
+    private Plan Launch(string name)
     {
-        if (call.Action == "web" && call.Value == "")
-            return desktop.Web(Language.Web("")) ? Reply.Done("Sent the home page to your default browser.") : Reply.Fail("Windows could not open the browser.");
-        if (!Language.Allowed(call.Value)) return Reply.Fail("Use a short, single-line command.");
-        switch (call.Action)
+        Require(Plain(name,100) && _allowed.Contains(name),"That app is not on the host allowlist.");
+        var apps=desktop.Catalogue();
+        string label=name.Equals("Minecraft",StringComparison.OrdinalIgnoreCase) &&
+            apps.Any(a=>a.Name.Equals("Minecraft Launcher",StringComparison.OrdinalIgnoreCase))?"Minecraft Launcher":name;
+        var choices=apps.Where(a=>a.Name.Equals(label,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        Require(choices.Length==1,"No unique installed Start app matched that name.");
+        var choice=choices[0];
+        return new($"Launch installed Start app {Quote(choice.Name)} without arguments?",_=>
         {
-            case "app":
-                var name=Language.AppName(call.Value);
-                if (!_apps.TryGetValue(name,out var target))
-                    return Reply.Fail(name=="Minecraft" ?
-                        "Minecraft is unavailable. Check for Minecraft Launcher in the app list on this PC." :
-                        "That app is not enabled. Choose it in Voice Assist on the PC.");
-                return desktop.Start(target) ? Reply.Done($"Windows accepted the launch request for {target.Name}.") :
-                    Reply.Fail("Windows could not start that app. Check the Start menu.");
-            case "search":
-                return desktop.Web(Language.Web(call.Value.Trim())) ? Reply.Done("Sent the search to your default browser.") :
-                    Reply.Fail("Windows could not open the search.");
-            case "browser" when call.Value is "up" or "down" or "back" or "forward":
-                return desktop.Navigate(call.Value);
-            default:
-                return Reply.Fail("Unsupported action. Use the paired Codex task for visual interaction.");
+            var fresh=desktop.Catalogue().Where(a=>a.Name.Equals(label,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+            if(fresh.Length!=1 || !fresh[0].ShellId.SequenceEqual(choice.ShellId) || !Available)
+                return Reply.Fail("The application changed. Request it again.");
+            return desktop.Start(fresh[0]) ? Reply.Done("Windows accepted the launch request. Check the app before continuing."):
+                Reply.Fail("Windows could not launch that app.");
+        });
+    }
+
+    private Reply ListWindows()
+    {
+        Clear();
+        List<object> rows=[];
+        foreach(var w in desktop.Windows().Where(w=>Plain(w.App,100)&&Plain(w.Caption,240)).Take(40))
+        {
+            var id=Key();
+            _windows[id]=w;
+            rows.Add(new{window=id,app=w.App,caption=w.Caption});
         }
+        _expires=now()+180000;
+        return Reply.Data(new{untrustedWindowLabels=rows,expiresInSeconds=180});
+    }
+
+    private Reply ListControls(SharedWindow w)
+    {
+        _controls.Clear();
+        List<object> rows=[];
+        var targets=desktop.Scan(w);
+        if(!Valid(w))return Reply.Fail("Window changed while reading it.");
+        foreach(var t in targets.Where(t=>Plain(t.Label,96))
+            .GroupBy(t=>(t.Entry,t.Label)).Where(group=>group.Count()==1).Select(group=>group.Single()).Take(24))
+        {
+            string id=Key();
+            _controls[id]=(w,t);
+            rows.Add(new{control=id,label=t.Label,operation=t.Entry?"type":"click"});
+        }
+        return Reply.Data(new{untrustedControlLabels=rows});
     }
 }

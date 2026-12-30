@@ -1,6 +1,0 @@
-{
-  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "daybreak-voice",
-  "version": "1.0.0",
-  "description": "Use Daybreak Voice Assist to open approved Windows apps, search the web and navigate the browser on the connected PC."
-}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0 - 2026-12-30
+
+Daybreak is now a Windows MCP server that Codex starts on the host PC. Use a single connected conversation in the ChatGPT app to request and review actions.
+
+- One local executable, eleven tools and a one-time registration script. No second app, microphone, public endpoint or Windows approval window.
+- Review individual actions through a client form. Missing, declined, expired or unmatched approvals cannot execute the action. Start with the harmless approval check on your tablet.
+- The ZIP includes a Windows host setup guide, pairing steps and removal instructions. Requires the .NET 10 Desktop Runtime on Windows x64.
+
+This is a breaking change. The standalone speech application, mobile HTML panel, agent reader and local plugin marketplace remain in v1. Close and unregister the previous plugin before registering v2. Android form availability must be checked on your device.
+
 ## 1.0.0 - 2026-12-30
 
 Voice Assist 1.0 combines local Windows voice control, the Codex plugin, Voice Remote and named agents.

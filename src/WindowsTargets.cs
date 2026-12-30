@@ -11,7 +11,8 @@ internal static partial class WindowsTargets
     {
         "consent","LogonUI","CredentialUIBroker","LockApp","WindowsTerminal","OpenConsole","conhost",
         "cmd","powershell","pwsh","regedit","Taskmgr","mmc","WindowsSecurity","SecurityHealthSystray",
-        "Daybreak.VoiceAssist","KeePass","KeePassXC","1Password","Bitwarden"
+        "WindowsPowerShell","powershell_ise","wt","wsl","CredentialManager","mstsc","msrdc","WindowsApp",
+        "Daybreak.VoiceAssist","Daybreak.Mcp","ChatGPT","Codex","KeePass","KeePassXC","1Password","Bitwarden"
     };
 
     internal static SharedWindow[] Windows()
@@ -37,7 +38,7 @@ internal static partial class WindowsTargets
             var text=new StringBuilder(512);
             if(GetWindowTextW(hwnd,text,text.Capacity)<1)return null;
             string title=text.ToString().Trim();
-            if(title is "" or "Program Manager" || title.Length>=511 || title.Any(char.IsControl))return null;
+            if(title=="Program Manager" || !Commands.Plain(title,240) || !Commands.Plain(p.ProcessName,100))return null;
             return new(hwnd,id,p.StartTime.ToFileTimeUtc(),p.ProcessName,title);
         }
         catch(Exception e) when(e is not OutOfMemoryException){return null;}
@@ -80,7 +81,7 @@ internal static partial class WindowsTargets
             {
                 var label=info.Name?.Trim()??"";
                 if (label.Length==0 && edit)label="Text field";
-                if (label.Length is >0 and <=96 && !label.Any(char.IsControl) &&
+                if (Commands.Plain(label,96) &&
                     node.TryGetCurrentPattern(edit?ValuePattern.Pattern:InvokePattern.Pattern,out var pattern) &&
                     (!edit || !((ValuePattern)pattern).Current.IsReadOnly))
                 {
@@ -113,7 +114,7 @@ internal static partial class WindowsTargets
             if(proposal.Target.Entry)
             {
                 if (!item.TryGetCurrentPattern(ValuePattern.Pattern,out var v) || v is not ValuePattern field ||
-                    field.Current.IsReadOnly || !Language.Allowed(proposal.Text) || !Ready())return Reply.Fail(changed);
+                    field.Current.IsReadOnly || !Commands.Plain(proposal.Text) || !Ready())return Reply.Fail(changed);
                 if(!string.IsNullOrEmpty(field.Current.Value))return Reply.Fail("This field already contains text. Clear it yourself first.");
                 if(!Ready())return Reply.Fail(changed);
                 field.SetValue(proposal.Text);
