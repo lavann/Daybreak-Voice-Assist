@@ -48,7 +48,7 @@ footer{margin:16px 2px;color:var(--hint);font-size:12px}
 <div class="row"><button id="copy">Copy prompt</button><button id="run" disabled>Send to PC</button></div>
 <p id="result" role="status" aria-live="polite">Choose a command and copy it into your paired Codex task.</p>
 </section>
-<nav aria-label="Command group"><button aria-pressed="true">Browser</button><button aria-pressed="false">Windows</button><button aria-pressed="false">Apps</button></nav>
+<nav aria-label="Command group"><button aria-pressed="true">Browser</button><button aria-pressed="false">Windows</button><button aria-pressed="false">Apps</button><button aria-pressed="false">Agents</button></nav>
 <div id="keys"></div>
 <footer id="help">Standalone mode prepares prompts only. Open the panel in a compatible MCP Apps host for direct controls. No network listener is required.</footer>
 </main>
@@ -60,7 +60,8 @@ const send=$('run'),pause=$('pause'),input=$('command'),badge=$('badge'),result=
 const groups=[
  [['◎','Open browser'],['⌕','Search for Minecraft'],['↑','Scroll up'],['↓','Scroll down'],['←','Go back'],['→','Go forward']],
  [['☷','List windows'],['⇄','Switch to window one'],['◧','Snap left'],['◨','Snap right'],['□','Maximise window'],['−','Minimise window'],['↶','Restore window'],['⇥','Next monitor'],['≡','Show controls']],
- [['◉','Status'],['◇','Open Minecraft'],['+','Open Calculator'],['✓','Open Notepad'],['↻','Repeat that'],['×','Forget that']]
+ [['◉','Status'],['◇','Open Minecraft'],['+','Open Calculator'],['✓','Open Notepad'],['↻','Repeat that'],['×','Forget that']],
+ [['☷','List agents'],['?','Status of Studio'],['≡','Read Studio'],['↗','Open agent Studio'],['+','Ask Studio what needs review?']]
 ];
 let online=false,busy=false,origin=null,seq=0;
 const pending=new Map();

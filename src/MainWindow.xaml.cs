@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SetupInteraction();
+        SetupAgents();
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         HostLabel.Text=Environment.MachineName+"   ·   Windows host";
@@ -122,7 +123,7 @@ public partial class MainWindow : Window
         if (_closed.IsCancellationRequested) return;
         _control.Prune();
         if (_listener!=null && Environment.TickCount64>=_listenUntil) StopMic();
-        if ((_listener!=null || _control.Active || _windows.Shared.Count!=0) && !new WindowsDesktop().Unlocked)
+        if ((_listener!=null || _control.Active || _windows.Shared.Count!=0 || _agents.Names.Any()) && !new WindowsDesktop().Unlocked)
         { Pause();return; }
         State.Text=_control.Active?$"On · {_control.Minutes} min":"Paused";
         Duration.IsEnabled=!_control.Active;
@@ -146,7 +147,7 @@ public partial class MainWindow : Window
         bool wake=HandsFree.IsChecked==true;
         try
         {
-            var engine=VoiceInput.Create(_control.Names,wake,_control.LocalContext,_interaction.Window!=null);
+            var engine=VoiceInput.Create(_control.Names,wake,_control.LocalContext,_interaction.Window!=null,_agents.Names);
             _listener=engine;
             engine.SpeechRecognized+=(_,eventArgs)=>
             {

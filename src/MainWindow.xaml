@@ -71,6 +71,7 @@
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
    <Button DockPanel.Dock="Right" Content="Pause all" Click="PauseClick" ToolTip="Stop this microphone and the Daybreak bridge. Codex has separate controls." VerticalAlignment="Center"/>
    <Button DockPanel.Dock="Right" Name="Share" Content="Share a window" Margin="0,0,8,0" Click="ShareClick" VerticalAlignment="Center"/>
+   <Button DockPanel.Dock="Right" Name="AgentPicker" Content="Agents" Margin="0,0,8,0" Click="ChooseAgents" VerticalAlignment="Center"/>
    <Image DockPanel.Dock="Left" Source="Daybreak.ico" Width="44" Height="44" Margin="0,0,13,0"/>
    <StackPanel>
     <TextBlock Text="Daybreak Voice Assist" FontSize="24" FontWeight="SemiBold"/>

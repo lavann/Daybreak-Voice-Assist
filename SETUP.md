@@ -46,6 +46,14 @@ Ask “Show the Daybreak Voice Remote” in a connected task. Hosts that render 
 
 If the host does not display the panel, use voice or keyboard dictation in the paired Codex task. You can also open the ZIP’s self-contained **Voice-Remote.html** on your device and use **Copy prompt**. The standalone file is a composer with no network access. Paste the prompt into the connected task yourself. It cannot send commands or pause the PC directly.
 
+## Talking to the Harts
+
+Choose **Agents → Load names** on the PC. Select an indexed Codex conversation, give it a unique name such as **Hart 21** or **Studio**, then choose **Share**. Sharing is in memory until pause or exit. Daybreak Private display disables this integration. Index and session discovery use your local `CODEX_HOME`. No message is sent to a Hart during setup.
+
+Try “list agents”, “status of Hart 21”, “read Hart 21” and “open agent Hart 21”. The reader checks the exact thread identity and looks for public updates in the last 384 KiB. A turn marker is not proof that a task is currently running. By default only status is returned. Excerpts need separate consent and may include private information even with filtering.
+
+“Ask Hart 21 what needs review?” prepares a two-minute draft. Review it in **Agents**. **Open chat and copy draft** opens the conversation and replaces the clipboard. Check the destination and send it yourself in Codex. The remote cannot press this button through the bridge.
+
 ## Stop and remove
 
 Use **Pause all** or **Ctrl+Alt+F12** if the shortcut is shown. Closing the window ends the local bridge. Locking Windows, switching sessions or suspending the PC pauses the app. The bridge cannot enable itself.

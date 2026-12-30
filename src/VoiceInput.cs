@@ -9,7 +9,7 @@ internal static class VoiceInput
         .Where(r=>r.Culture.TwoLetterISOLanguageName=="en")
         .OrderByDescending(r=>r.Culture.Name==CultureInfo.CurrentUICulture.Name).FirstOrDefault();
 
-    internal static SpeechRecognitionEngine Create(IEnumerable<string> apps,bool wake,bool hasContext=false,bool window=false)
+    internal static SpeechRecognitionEngine Create(IEnumerable<string> apps,bool wake,bool hasContext=false,bool window=false,IEnumerable<string>? agents=null)
     {
         var info=English()??throw new InvalidOperationException("English speech recognition unavailable.");
         var engine=new SpeechRecognitionEngine(info);
@@ -55,6 +55,16 @@ internal static class VoiceInput
                 engine.LoadGrammar(new Grammar(follow){Name="Follow up"});
             }
             var prefixes=new List<string>{"search for"};
+            if (agents!=null && agents.Any())
+            {
+                var chat=Phrase();
+                var words=new List<string>{"list agents","list harts"};
+                foreach(var alias in agents)
+                    words.AddRange(["read "+alias,"status of "+alias,"open agent "+alias]);
+                chat.Append(new Choices(words.ToArray()));
+                engine.LoadGrammar(new Grammar(chat){Name="Agents"});
+                prefixes.Add("ask");
+            }
             if(wake || hasContext)prefixes.Add("add");
             if(window) prefixes.AddRange(["click","type"]);
             foreach (string prefix in prefixes)

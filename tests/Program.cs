@@ -79,7 +79,7 @@ internal static class Program
         Check(Rpc("initialize",new{protocolVersion="2025-06-18"}).Contains("2025-06-18"),"negotiation");
         Check(server.ProcessLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").Result==null,"notification");
         using var listing=JsonDocument.Parse(Rpc("tools/list",new{}));
-        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==10,"advertised tools");
+        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==11,"advertised tools");
         Check(Rpc("resources/list",new{}).Contains("ui://daybreak/remote.html"),"panel discovery");
         using var panel=JsonDocument.Parse(Rpc("resources/read",new{uri="ui://daybreak/remote.html"}));
         var html=panel.RootElement.GetProperty("result").GetProperty("contents")[0].GetProperty("text").GetString()!;
@@ -97,6 +97,7 @@ internal static class Program
         ConversationChecks();
         InteractionChecks();
         LayoutChecks();
+        AgentChecks.Run(Check);
         if(args.Contains("--speech")) Speech();
         if(args.Contains("--catalogue"))
         {

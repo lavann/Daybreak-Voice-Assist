@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 - 2026-12-30
+
+- Choose individually shared local Codex conversations, use spoken names, check status or opt into brief visible reply excerpts.
+- Prepare a draft for a Hart with a two-minute review window. The user opens the thread and sends the message. No queue writes or automatic sends.
+
 ## 0.5.0 - 2026-12-30
 
 - Open Voice Remote in a compatible MCP Apps host. Use big touch targets and keyboard dictation, then review and send a single command.
