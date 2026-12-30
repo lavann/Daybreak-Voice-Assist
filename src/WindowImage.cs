@@ -33,14 +33,17 @@ internal static class WindowImage
         var pc=new WindowsDesktop();
         bool Current()=>Environment.TickCount64<until && pc.Unlocked &&
             pc.Foreground()==target && !IsIconic(target.Handle);
-        bool Allowed()
+        string? Refusal()
         {
-            if(!Current() || !GetWindowDisplayAffinity(target.Handle,out uint affinity) || affinity!=0)return false;
+            if(!Current())return "Focus or target changed before capture.";
+            if(!GetWindowDisplayAffinity(target.Handle,out uint affinity) || affinity!=0)
+                return "The window is protected or Windows could not verify its capture settings.";
             var root=AutomationElement.FromHandle(target.Handle);
             var password=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.IsPasswordProperty,true));
-            return password==null && Current();
+            if(password!=null)return "That window contains a password control. No image shared.";
+            return Current()?null:Unavailable;
         }
-        if(!Allowed())return Reply.Fail(Unavailable);
+        if(Refusal() is string reason)return Reply.Fail(reason);
         nint oldDpi=SetThreadDpiAwarenessContext(-4);
         if(oldDpi==0)return Reply.Fail(Unavailable);
         nint dc=0,bitmap=0,previous=0;
@@ -57,7 +60,7 @@ internal static class WindowImage
             if(bitmap==0 || pixels==0)return Reply.Fail(Unavailable);
             previous=SelectObject(dc,bitmap);
             if(previous==0 || previous==-1 || !Current() || !PrintWindow(target.Handle,dc,1) ||
-                !GdiFlush() || !Allowed() || !GetClientRect(target.Handle,out var after) ||
+                !GdiFlush() || Refusal()!=null || !GetClientRect(target.Handle,out var after) ||
                 after.Right!=width || after.Bottom!=height)return Reply.Fail(Unavailable);
 
             // An unsupported renderer can report success yet leave a flat bitmap.

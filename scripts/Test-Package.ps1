@@ -109,15 +109,23 @@ function Test-PrivateConnection([bool]$Control){
             $blocked=Invoke-Chat review @{ticket=$protected._meta.daybreakReview.ticket;choice='allow'}
             if(!$blocked.isError -or $blocked.content.type -contains 'image'){throw 'Password window was shared'}
         } elseif(!$protected.isError){throw 'Unexpected password review'}
-        $picture=Start-Process -FilePath $testApp -ArgumentList '--vision-sample' -WorkingDirectory $fixture -WindowStyle Hidden -PassThru
+        # Suppress the console only. SW_HIDE also hides the first WinForms window.
+        $launch=[Diagnostics.ProcessStartInfo]::new($testApp,'--vision-sample')
+        $launch.UseShellExecute=$false
+        $launch.CreateNoWindow=$true
+        $launch.WorkingDirectory=$fixture
+        $picture=[Diagnostics.Process]::Start($launch)
+        $verified=$false
         try {
             $owner=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty,[int]$picture.Id)
             for($i=0;$i -lt 60;$i++){
                 Start-Sleep -Milliseconds 125
+                if($picture.HasExited){throw "Colour fixture exited with $($picture.ExitCode)"}
                 $form=$root.FindFirst($tree::Children,$owner)
                 if($form -and $form.Current.Name -eq 'Daybreak colour fixture'){break}
             }
             if(!$form -or $form.Current.Name -ne 'Daybreak colour fixture'){throw 'Missing colour fixture'}
+            'Found the colour test window'
             $form.SetFocus()
             Start-Sleep -Milliseconds 250
             $active=Request-Review active_window @{} 'current app name'|ConvertFrom-Json
@@ -137,9 +145,18 @@ function Test-PrivateConnection([bool]$Control){
                 $b=$bitmap.GetPixel([int]($bitmap.Width*3/4),[int]($bitmap.Height/2))
                 if($a.R -lt 180 -or $a.B -gt 70 -or $b.B -lt 90 -or $b.R -gt 50){throw 'Wrong image contents'}
             } finally {$bitmap.Dispose();$stream.Dispose()}
+            $verified=$true
             'PASS approved active window image, client pixels, password protection and one-use receipt'
         } finally {
-            if(!$picture.HasExited){[void]$picture.CloseMainWindow();if(!$picture.WaitForExit(5000)){throw 'Colour fixture did not stop'}}
+            if(!$picture.HasExited){
+                $picture.Refresh()
+                [void]$picture.CloseMainWindow()
+                if(!$picture.WaitForExit(5000)){
+                    $picture.Kill()
+                    if($verified){throw 'Colour fixture did not stop'}
+                }
+            }
+            $picture.Dispose()
         }
     } finally {
         $server.StandardInput.Close()
