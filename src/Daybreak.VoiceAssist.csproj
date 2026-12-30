@@ -5,9 +5,9 @@
     <TargetFramework Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(NETCoreSdkVersion)', '10.0.100'))">net10.0-windows</TargetFramework>
     <AssemblyName>Daybreak.Mcp</AssemblyName>
     <RootNamespace>Daybreak.Voice</RootNamespace>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Product>Daybreak Windows MCP</Product>
-    <Description>Windows desktop tools for a connected Codex host</Description>
+    <Description>Windows desktop tools for Codex and private ChatGPT connections</Description>
     <Authors>Harten Daybreak contributors</Authors>
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
@@ -18,6 +18,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF"/>
+    <EmbeddedResource Include="Review.html" LogicalName="Daybreak.Review.html"/>
     <InternalsVisibleTo Include="VoiceChecks"/>
   </ItemGroup>
 </Project>

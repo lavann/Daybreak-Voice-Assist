@@ -6,17 +6,30 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        if(args.Length==0 || args[0]!="--mcp")return 2;
+        if(args.Length==0 || args[0] is not ("--mcp" or "--chatgpt" or "--chatgpt-probe"))return 2;
         var allowed=new List<string>();
+        string label="Windows PC";
         for(int i=1;i<args.Length;i+=2)
         {
-            if(args[i]!="--allow-app" || i+1>=args.Length || !Commands.Plain(args[i+1],100) ||
+            if(args[0]!="--mcp" && args[i]=="--label" && i+1<args.Length &&
+                args[i+1].Length is >0 and <=36 && args[i+1].All(c=>char.IsAsciiLetterOrDigit(c)||c==' '||c=='-'))
+            {label=args[i+1];continue;}
+            if(args[0]!="--mcp" || args[i]!="--allow-app" || i+1>=args.Length || !Commands.Plain(args[i+1],100) ||
                 args[i+1].IndexOfAny(['/', '\\',':'])>=0 || allowed.Count>=32)return 2;
             allowed.Add(args[i+1]);
         }
         try
         {
-            var server=new McpServer(new Commands(new WindowsDesktop(),()=>Environment.TickCount64,allowed),()=>Environment.TickCount64);
+            static long Clock()=>Environment.TickCount64;
+            Commands Factory()=>new(new WindowsDesktop(),Clock,allowed);
+            if(args[0]!="--mcp")
+            {
+                // Do not pass the tunnel credential to a launched desktop app.
+                foreach(string variable in new[]{"CONTROL_PLANE_API_KEY","OPENAI_API_KEY","OPENAI_ADMIN_KEY"})
+                    Environment.SetEnvironmentVariable(variable,null);
+            }
+            var server=args[0]=="--mcp" ? new McpServer(Factory(),Clock) :
+                McpServer.ChatGpt(Factory,Clock,args[0]=="--chatgpt",label);
             using var input=new StreamReader(Console.OpenStandardInput(),new UTF8Encoding(false,true));
             using var output=new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)){AutoFlush=true,NewLine="\n"};
             var line=new StringBuilder();

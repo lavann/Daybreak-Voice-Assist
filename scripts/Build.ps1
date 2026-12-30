@@ -16,7 +16,7 @@ try {
     if(Get-ChildItem -LiteralPath $assets){throw "Move the previous artifacts from $assets before building."}
     dotnet publish src/Daybreak.VoiceAssist.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -warnaserror --nologo -o $bundle
     Copy-Item -LiteralPath "$bundle/Daybreak.Mcp.exe" -Destination $win
-    Copy-Item -LiteralPath LICENSE,NOTICE.md,SETUP.md,scripts/Register-Daybreak.ps1 -Destination $bundle
+    Copy-Item -LiteralPath LICENSE,NOTICE.md,SETUP.md,scripts/Register-Daybreak.ps1,scripts/Start-Daybreak.ps1 -Destination $bundle
     [IO.Compression.ZipFile]::CreateFromDirectory($bundle,$zip)
     @($win,$zip)|ForEach-Object { (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant()+"  "+[IO.Path]::GetFileName($_) }|Set-Content -Encoding ascii -LiteralPath "$assets/SHA256SUMS.txt"
     "Release: $assets"

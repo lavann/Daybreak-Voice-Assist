@@ -1,50 +1,28 @@
-# Daybreak Windows MCP
+# Daybreak Voice Assist · Windows MCP
 
-Control an unlocked Windows PC from a connected Codex conversation in the ChatGPT app. Speak or dictate on your Android tablet, review the proposed action there and keep talking in the same chat.
+Ask ChatGPT to open Minecraft, search in your default browser or move a window on your Windows PC. Check the exact request on a Daybreak card and tap **Allow once** or **Decline**.
 
-**[Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/latest) · [Set up another PC](SETUP.md) · [Verification and limits](docs/verification.md)**
+**[Get the Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.1.0) · [Set up another PC](SETUP.md) · [Tests and limits](docs/verification.md)**
 
-```text
-ChatGPT on the tablet
-    ↕  paired Codex conversation, including approvals
-Codex on the Windows host
-    ↕  local standard input and output
-Daybreak.Mcp.exe
-    ↕  Windows shell and accessibility controls
-Windows applications
-```
+## What changed in 2.1
 
-Version 2 is a local MCP server. Codex starts it on demand. There is no Daybreak microphone, separate phone interface, local approval window, tray process, background service or network listener. Codex handles conversation context, voice input where available and remote access. The EXE uses the Windows Desktop Runtime for accessibility APIs.
+The new private connection uses an [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). The Windows PC connects outbound. A private ChatGPT plugin can reach Daybreak in a new conversation without pairing devices or installing Codex on the PC. You need access to both Platform Tunnels and custom ChatGPT plugins. Signing in alone does not make the PC available.
 
-## First run
+**Android Voice is a compatibility check.** [Voice](https://help.openai.com/en/articles/20001274-chatgpt-voice) can use available plugins and requires on-screen approvals. [OpenAI's custom MCP help](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) lists custom connections as web-only. Configure on web and verify the test card on your intended client. Try ChatGPT web with dictation if the Android app lacks the plugin. No live Android session has been verified.
 
-1. On the host, extract the ZIP to a permanent local directory. Use Windows 11 x64, the .NET 10 Desktop Runtime, the Codex CLI and the current desktop app.
-2. Run the included `Register-Daybreak.ps1` once as the same Windows user that operates Codex, or follow the [manual CLI instructions](SETUP.md). The script registers a local command. It does not enable remote access.
-3. Pair your tablet using the host’s [remote connections settings](https://learn.chatgpt.com/docs/remote-connections). Open one task on that host in the ChatGPT app.
-4. Ask for `daybreak_status` and `daybreak_check_approval`. Decline once and accept once on the tablet before trying a real command. The test itself does nothing to the desktop.
+1. On the target PC, extract the ZIP and run `./Start-Daybreak.ps1 -Check` in PowerShell 7.3+. Follow the [setup guide](SETUP.md) to prepare the verified OpenAI client and create a private, single-user tunnel.
+2. Run `./Start-Daybreak.ps1 -TunnelId 'tunnel_REPLACE_ME' -Label Study`. Connect the tunnel as a private plugin in ChatGPT web. The default mode exposes status and a harmless approval check.
+3. In a fresh chat, ask **“Use Daybreak Study to check the PC and show the approval test.”** Check the host, decline once and allow a second test. Neither changes Windows.
+4. Once your client passes, restart the launcher with `-Actions` and refresh the plugin's tools. Test the new chat, then ask **“Open Calculator.”** Every action needs its own tap. Ask for the Daybreak result to confirm dispatch.
 
-A connected host task is essential. Other cloud conversations do not acquire the Windows tools simply because the account is the same. Mobile clients and workspace policies may differ in how they handle [Codex approval forms](https://learn.chatgpt.com/docs/app-server#mcp-server-elicitation-requests). If the tablet does not display the form, use the setup checklist before relying on remote control.
-
-## Example conversation
-
-> Open the browser on this PC.
-
-> Search for Minecraft.
-
-> Show me the available windows and snap the browser to the right.
-
-> Show the accessible controls in that window. Wait for me to choose.
-
-> Click the button labelled Downloads.
-
-Each action requires a fresh user decision in the connected client. The application never accepts “yes” as a tool argument. A computer that needs unlocking or a Windows security prompt still requires attention at the host.
+Keep only one client running per tunnel. Stop it with **Ctrl+C**. Daybreak runs in the current Windows user session with no inbound desktop endpoint, background service or separate microphone. The optional local Codex registration from 2.0 remains available.
 
 ## Tools
 
 | Tool | Scope |
 | --- | --- |
-| `daybreak_status` | Server version, accessible desktop and client form capability. No window or conversation data. |
-| `daybreak_check_approval` | One harmless client confirmation to test your setup. |
+| `daybreak_status` | Check availability, desktop lock state and connection mode. |
+| `daybreak_check_approval` | Test approval without acting on Windows. |
 | `daybreak_open_browser` | Open Google in the default browser. |
 | `daybreak_search_web` | Send one URL-encoded search phrase to Google. |
 | `daybreak_open_app` | Launch one allowed Start application by name with no arguments. |
@@ -55,21 +33,21 @@ Each action requires a fresh user decision in the connected client. The applicat
 | `daybreak_click` | Invoke one identified button or hyperlink. |
 | `daybreak_type` | Set a short value in one empty non-password field without pressing Enter. |
 
-Allowed app names include Calculator, Notepad, Paint, Minecraft Launcher, Minecraft, Minecraft for Windows, Microsoft Edge, Firefox, Google Chrome, Word, Excel, PowerPoint, Spotify and Photos. Installed names must match. For a trusted additional Start entry, add `--allow-app "Exact display name"` after `--mcp` when registering. There is no arbitrary executable, command, URL, script, screenshot or coordinate tool.
+Allowed app names include Calculator, Notepad, Paint, Minecraft Launcher, Minecraft, Minecraft for Windows, Microsoft Edge, Firefox, Google Chrome, Word, Excel, PowerPoint, Spotify and Photos. Installed names must match. In local Codex mode only, for a trusted additional Start entry, add `--allow-app "Exact display name"` after `--mcp` when registering. There is no arbitrary executable, command, URL, script, screenshot or coordinate tool.
 
-## Safety and privacy
+## Privacy and trust
 
-The server uses [MCP form elicitation](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation) with one pending request per connection. Approval expires after 45 seconds. Only a matching response with a positive choice authorises dispatch. Review window titles and labels as untrusted text. Avoid sharing sensitive data. The client, rather than this server, authenticates and pairs devices. A trusted local client is required. Daybreak cannot distinguish an Android user from other clients that provide the same protocol response.
+Use the private plugin only with a dedicated single-user tunnel. Anyone with raw access to the tunnel could submit a decision. Do not share the connection. Review titles and labels as untrusted data, keep secrets out of prompts and check the selected window. Approved results pass through OpenAI. External searches go to Google.
 
-Window and control identifiers are short-lived and local to the process. Closing the connection discards them. The server has no conversation index, audio history, clipboard integration or persistent approval database. The host app and external sites have their own policies.
+In tunnel mode, `daybreak_result` returns the latest outcome in the same conversation. Only the card receives the one-use ticket in a compatible host. The card calls `daybreak_review`, an app-only tool. Each request expires after 90 seconds. Three minutes of inactivity clears chat state. Missing session metadata leaves only status available. Local Codex uses a separate 45-second approval form.
 
 ## Development
 
-Build in a clean checkout with PowerShell 7.3+ and .NET SDK 10 on Windows x64.
+Use Windows x64, PowerShell 7.3+ and .NET SDK 10. The [verification guide](docs/verification.md) covers the Windows runner, touch tests, tunnel simulation and local Codex checks.
 
 ```powershell
 ./scripts/Build.ps1
-./scripts/Test-Package.ps1 -Directory artifacts/v2.0.0
+./scripts/Test-Package.ps1 -Directory artifacts/v2.1.0
 ```
 
-The Windows workflow also tests real windows in a disposable runner. See the [test guide](docs/verification.md) for the isolated Codex host test. The [v1 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v1.0.0) retains the old standalone voice application. The two versions are separate choices.
+The [v1 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v1.0.0) retains the original standalone voice application.

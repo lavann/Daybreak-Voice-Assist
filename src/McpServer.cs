@@ -2,11 +2,18 @@ using System.Text.Json;
 
 namespace Daybreak.Voice;
 
-// One process per MCP connection. Approvals are client protocol replies, not
-// tools, prompt text, tokens to paste, or a standing grant to the model.
-internal sealed class McpServer(Commands actions, Func<long> now)
+// Local Codex uses client form replies. ChatGPT uses the separate CloudSession
+// protocol for review cards on a shared stdio transport.
+internal sealed partial class McpServer(Commands actions, Func<long> now)
 {
-    internal const string Version="2.0.0";
+    internal const string Version="2.1.0";
+    private CloudSession? _cloud;
+    internal static McpServer ChatGpt(Func<Commands> factory, Func<long> clock, bool enabled, string label)
+    {
+        var server=new McpServer(factory(),clock);
+        server._cloud=new CloudSession(factory,clock,enabled,label);
+        return server;
+    }
     // Leave time for the host to finish the call within Codex's usual 60 s.
     internal const int ReviewMs=45000;
     private sealed record Tool(string Name,string Description,string[] Fields,string[]? Actions=null);
@@ -27,7 +34,7 @@ internal sealed class McpServer(Commands actions, Func<long> now)
     private sealed record Review(JsonElement Request,string Nonce,Plan Action,long Until);
     private Review? _pending;
     private bool _initialized,_forms,_legacy;
-    internal int? Remaining=>_pending is {} p?(int)Math.Clamp(p.Until-now(),0,ReviewMs):null;
+    internal int? Remaining=>_cloud?.Remaining ?? (_pending is {} p?(int)Math.Clamp(p.Until-now(),0,ReviewMs):null);
 
     private static object Schema(Tool tool)
     {
@@ -73,6 +80,7 @@ internal sealed class McpServer(Commands actions, Func<long> now)
 
     internal string? Expire()
     {
+        if(_cloud!=null){_cloud.Expire();return null;}
         if(_pending is not {} review || now()<review.Until)return null;
         _pending=null;
         return Answer(review.Request,Reply.Fail("Approval timed out. No action was taken."));
@@ -122,6 +130,7 @@ internal sealed class McpServer(Commands actions, Func<long> now)
             if(Text(root,"jsonrpc")!="2.0")return Error(null,-32600,"Invalid JSON-RPC request.");
             if(root.EnumerateObject().GroupBy(p=>p.Name).Any(g=>g.Count()>1))
                 return Error(null,-32600,"Duplicate JSON-RPC fields.");
+            if(_cloud!=null)return _cloud.Receive(root);
             if(!root.TryGetProperty("method",out _))return Resolve(root);
             var args=Get(root,"params");
             string? method=Text(root,"method");

@@ -5,13 +5,24 @@ The release is built on a Windows runner using .NET 10. The server is unsigned. 
 ## Reproducible checks
 
 - `scripts/Build.ps1` runs the protocol suite with a simulated desktop. It checks unsupported clients, refusal, cancellation, expiry, replay, app replacement, stale targets and input validation. The suite never changes the local desktop.
-- `scripts/Test-Package.ps1 -Directory artifacts/v2.0.0` checks the standalone executable against the ZIP, checksums, MCP handshake, status and process exit when the client disconnects.
+- `scripts/Test-Package.ps1 -Directory artifacts/v2.1.0` checks the standalone executable against the ZIP, checksums, MCP handshake, status and process exit when the client disconnects.
 - The hosted Windows workflow uses a purpose-built test app. It verifies that the password field is excluded and a rejected entry has no effect. A simulated client then approves a field and button. The receiving app checks the exact outcome. This is an isolated protocol test, not a live device approval.
 - With the Codex CLI installed, run `scripts/Test-Codex.ps1 -Bundle <extracted-folder>` to test registration and the no-op in a disposable Codex profile. It checks the expected server and ephemeral thread before replying to the test form. It performs no model task and does not change the live Codex registration.
 
+## Private ChatGPT connection
+
+- `tests/CloudChecks.cs` runs during the build. The suite includes the restricted probe catalogue, per-chat test gate, result isolation, metadata-only tickets, exact approval arguments, lock, idle eviction, wrong sessions, expiry, double submission and stale IDs.
+- The package test launches the actual server in probe mode. On the hosted runner only, it also uses the card protocol to request an approved move of the test app and checks the resulting Windows position.
+- With Playwright and Chromium available, run `node tests/review.cjs` from the repository. Set `TEST_CHROMIUM` to a local browser executable if needed. The sandboxed frame fixture tests touch input, light and dark layouts from 320 to 1024 pixels, escaped labels, synthetic click refusal and expiration. It cannot establish availability in ChatGPT.
+- To try the official transport without a key, unpack the verified Windows ZIP and run `./Start-Daybreak.ps1 -Prepare` there. From that directory run `py -3 -B C:\path\to\repo\tests\tunnel_probe.py` with Python 3.11+. It drives the pinned [OpenAI Windows client](https://github.com/openai/tunnel-client/releases/tag/v0.0.23) against a temporary loopback simulation using a dummy credential. It launches the probe only. No Platform connection, plugin installation, model or device is involved.
+
+Local Codex uses elicitation. The pinned [tunnel dispatcher](https://github.com/openai/tunnel-client/blob/v0.0.23/pkg/dispatcher/internal/processor.go) cannot forward a server-initiated approval request. The separate ChatGPT mode therefore uses a [review card](https://developers.openai.com/plugins/reference) and a later receipt. The card uses a trusted click, a short-lived one-use ticket in result metadata and an app-only decision tool. The server keeps one immutable request per chat in memory, checks it on receipt and consumes it before dispatch. Only one runtime should serve each tunnel.
+
 ## Limits
 
-Daybreak trusts the host client to show the form and obtain a human answer. The server cannot prove which screen supplied a response or force a particular client to render a form. Tablet use requires a successful [device check](../SETUP.md). Test again after changing clients, hosts or permissions.
+ChatGPT must keep the ticket out of model input, enforce app-only visibility, render the resource and provide the same `openai/session` metadata to both tool calls. The session value correlates calls but does not authenticate a user. Someone who controls a raw client or the tunnel could simulate approval. Restrict access to a single trusted owner. Missing session data or an unanswered card cannot run an action. A lock observed during review rejects the request. Closing the host discards pending state.
+
+The local Codex path trusts the client to show a form and obtain a human answer. The server cannot prove which screen supplied a response or force a particular client to render a form. Tablet use requires a successful [device check](../SETUP.md). Test again after changing clients, hosts or permissions.
 
 The browser and application tools report dispatch, not completion of a page load, app workflow or download. Titles, foreground windows, accessibility providers and controls can change independently. Refresh a stale selection. Do not issue a duplicate request until you have checked the earlier result.
 

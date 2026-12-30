@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Review a Daybreak request</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f8f6;--ink:#142b24;--line:#d0ddd7;--accent:#026c57;--muted:#49655e;--tile:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#16261f;--ink:#eef7f2;--line:#395047;--accent:#85dfc1;--muted:#b0c8be;--tile:#101a16}}
+*{box-sizing:border-box}
+body{margin:0;padding:6px;background:transparent;color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{border-radius:18px;border:1px solid var(--line);background:var(--bg);padding:16px;max-width:620px;margin:auto}
+header,.choices{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header{font-size:12px;color:var(--accent);letter-spacing:.08em;font-weight:700}
+h1{font-size:19px;line-height:1.25;margin:10px 0;overflow-wrap:anywhere}
+#timer{letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--muted)}
+#request{white-space:pre-wrap;border-radius:11px;padding:14px;background:var(--tile);overflow-wrap:anywhere;unicode-bidi:isolate}
+#note{color:var(--muted);font-size:13px}
+#out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto}
+button{border:1px solid var(--line);background:none;min-height:48px;color:inherit;border-radius:12px;font:inherit;font-weight:650;flex:1;padding:8px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.5;cursor:default}
+#allow{background:#f7b949;color:#231e11;border-color:transparent}
+button:focus-visible{outline:3px solid var(--accent)}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header>DAYBREAK <span id="timer"></span></header>
+<h1 id="host">Review request</h1>
+<p id="request">Waiting for the connected host…</p>
+<p id="note">Check the PC and the complete request. Only approve what you asked for.</p>
+<div class="choices" hidden><button id="deny">Decline</button><button id="allow">Allow once</button></div>
+<div role="status" aria-live="polite" id="out"></div>
+</main>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), choices=document.querySelector('.choices');
+let ticket,expires=0,shown=false,used=false,ready=false,origin=null,pending=null,serial=0;
+function post(data){parent.postMessage({jsonrpc:'2.0',...data},origin&&origin!=='null'?origin:'*')}
+function notify(method,params){post({method,params})}
+function call(method,params){
+ return new Promise((resolve,reject)=>{
+  const id=++serial;
+  const timeout=setTimeout(()=>{if(pending?.id===id){pending=null;reject(new Error('No response'))}},15000);
+  pending={id,resolve,reject,timeout};
+  post({id,method,params});
+ });
+}
+function size(){if(ready)notify("ui/notifications/size-changed",{height:document.documentElement.offsetHeight})}
+function finish(text){
+ used=true;ticket=null;choices.hidden=true;el('timer').textContent='';
+ el('note').textContent="Ask Daybreak for the result in this chat.";
+ el('out').textContent=text;size();
+}
+function tick(){
+ if(!shown||used)return;
+ const left=Math.ceil((expires-Date.now())/1000);
+ if(left<=0){finish("Expired. No action requested from this card.");return}
+ el('timer').textContent=left+' s';
+}
+function receive(result){
+ if(shown||used||!ready)return;
+ const item=result?._meta?.daybreakReview;
+ if(!item||typeof item.ticket!=='string'||!/^[0-9a-f]{32}$/.test(item.ticket)||
+    typeof item.review!=='string'||!item.review||typeof item.host!=='string'||!Number.isSafeInteger(item.expires))return;
+ ticket=item.ticket;expires=item.expires;shown=true;
+ el('host').textContent=(item.trial?'Connection test · ':'Review · ')+item.host;
+ el('request').textContent=item.review;
+ if(item.trial)el('allow').textContent='Allow test';
+ choices.hidden=false;tick();size();
+}
+async function decide(event,choice){
+ if(!event.isTrusted||used||!shown||!ready||Date.now()>=expires)return;
+ used=true;choices.hidden=true;el('timer').textContent='';
+ const value=ticket;ticket=null;
+ el('out').textContent='Waiting for Daybreak…';
+ try{
+  const reply=await call("tools/call",{name:"daybreak_review",arguments:{ticket:value,choice}});
+  finish(reply?.content?.find(t=>t.type==='text')?.text || "No result returned. Check before retrying.");
+ }catch{finish("Result unknown. Check before retrying.")}
+}
+el('allow').addEventListener('click',e=>decide(e,'allow'));
+el('deny').addEventListener('click',e=>decide(e,'deny'));
+window.addEventListener('message',e=>{
+ if(e.source!==parent||parent===window||origin!==null&&origin!==e.origin)return;
+ const m=e.data;
+ if(!m||m.jsonrpc!=='2.0')return;
+ if(pending && m.id===pending.id && !m.method){
+   if(origin===null)origin=e.origin;
+   const p=pending;clearTimeout(p.timeout);pending=null;
+   if(m.error)p.reject(m.error);else p.resolve(m.result);
+ }else if(ready && m.method==='ui/notifications/tool-result')receive(m.params);
+});
+if(parent!==window){
+ call("ui/initialize",{appInfo:{name:"Daybreak Review",version:"2.1.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(r=>{
+   if(!r?.protocolVersion)throw new Error();
+   origin=origin||'*';ready=true;
+   const pad=r.hostContext?.safeAreaInsets;
+   if(pad)for(const k of ["top","right","bottom","left"])if(Number.isFinite(pad[k]))document.body.style.setProperty("padding-"+k,Math.max(6,pad[k])+"px");
+   notify("ui/notifications/initialized",{});
+   new ResizeObserver(size).observe(document.querySelector("main"));
+   size();
+ }).catch(()=>{el('request').textContent='Review unavailable in this client. Nothing was approved.'});
+ setInterval(tick,1000);
+ setTimeout(()=>{if(!shown)el('request').textContent='The review data is unavailable. No action was approved.'},17000);
+}else{el('request').textContent='Open this card in the original ChatGPT conversation.'}
+</script>
+</body></html>

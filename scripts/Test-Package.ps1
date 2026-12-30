@@ -19,7 +19,8 @@ $expected=(Get-FileHash "$dir/$name.exe").Hash
 $exe="$fixture/Daybreak.Mcp.exe"
 if((Get-FileHash $exe).Hash -ne $expected){throw 'Bundle and EXE mismatch'}
 if((Get-Item $exe).VersionInfo.FileVersion -ne ($version.TrimStart('v')+'.0')){throw 'Wrong EXE version'}
-if(Compare-Object @('Daybreak.Mcp.exe','Register-Daybreak.ps1','SETUP.md','LICENSE','NOTICE.md') (Get-ChildItem -LiteralPath $fixture -Force).Name){throw 'Wrong bundle contents'}
+if(Compare-Object @('Daybreak.Mcp.exe','Register-Daybreak.ps1','Start-Daybreak.ps1','SETUP.md','LICENSE','NOTICE.md') (Get-ChildItem -LiteralPath $fixture -Force).Name){throw 'Wrong bundle contents'}
+& "$fixture/Start-Daybreak.ps1" -Check
 $setup=[Diagnostics.ProcessStartInfo]::new($exe,'--mcp')
 $setup.UseShellExecute=$false
 $setup.CreateNoWindow=$true
@@ -54,6 +55,59 @@ function Invoke-FixtureTool([string]$Tool,$Arguments,[string]$ExpectedText,[bool
     }
     return $second.result.content[0].text
 }
+function Test-PrivateConnection([bool]$Control){
+    $mode=if($Control){'--chatgpt'}else{'--chatgpt-probe'}
+    $setup.Arguments="$mode --label Studio"
+    $server=[Diagnostics.Process]::Start($setup)
+    function Invoke-Chat([string]$Name,[hashtable]$Values=@{},[string]$Session='test-a'){
+        $packet=Invoke-Rpc 'tools/call' @{name="daybreak_$Name";arguments=$Values;_meta=@{'openai/session'=$Session}}
+        if($packet.error){throw "Unexpected error for $Name"}
+        return $packet.result
+    }
+    function Request-Review([string]$Name,$Values,[string]$Expected){
+        $request=Invoke-Chat $Name $Values
+        $card=$request._meta.daybreakReview
+        if(!$card.ticket -or $card.host -ne 'Studio' -or !$card.review.Contains($Expected)){throw "Unexpected $Name review"}
+        if($request.content[0].text.Contains($card.ticket)){throw 'Ticket in model output'}
+        if(!(Invoke-Chat review @{ticket=$card.ticket;choice='allow'} 'test-b').isError){throw 'Cross-chat decision'}
+        $answer=Invoke-Chat review @{ticket=$card.ticket;choice='allow'}
+        if($answer.isError -or !(Invoke-Chat review @{ticket=$card.ticket;choice='allow'}).isError){throw "Review failed for $Name"}
+        $result=Invoke-Chat result
+        if($result.content[0].text -ne $answer.content[0].text){throw 'Receipt mismatch'}
+        return $result.content[0].text
+    }
+    try {
+        $null=Invoke-Rpc initialize @{protocolVersion='2025-11-25';capabilities=@{}}
+        Send-Packet @{jsonrpc='2.0';method='notifications/initialized'}
+        $tools=(Invoke-Rpc 'tools/list' @{}).result.tools
+        $expectedCount=if($Control){13}else{4}
+        if($tools.Count -ne $expectedCount){throw 'Wrong ChatGPT tool set'}
+        $resource=($tools|Where-Object name -eq 'daybreak_check_approval')._meta.ui.resourceUri
+        $page=(Invoke-Rpc 'resources/read' @{uri=$resource}).result.contents[0].text
+        if(!$page.Contains('daybreak_review')){throw 'Missing review resource'}
+        $status=(Invoke-Chat status).content[0].text|ConvertFrom-Json
+        if(!$status.sessionAvailable -or $status.reviewTestPassed){throw 'Unexpected chat state'}
+        if(!(Invoke-Chat windows).isError){throw 'Missing test gate'}
+        if(!$Control){
+            if($status.mode -ne 'probe'){throw 'Probe unavailable'}
+            'PASS packaged private connection, status and card resource'
+            return
+        }
+        if(!$Desktop -or !$sample -or $sample.HasExited){throw 'Requires an isolated Windows test window'}
+        $null=Request-Review check_approval @{} 'Test approval only'
+        $items=(Request-Review windows @{} 'eligible window titles'|ConvertFrom-Json).untrustedWindowLabels
+        $target=@($items|Where-Object {$_.app -eq 'VoiceChecks' -and $_.caption -eq 'Daybreak test target'})
+        if($target.Count -ne 1){throw 'Missing Windows fixture'}
+        $prior=$w.Current.BoundingRectangle.Left
+        $null=Request-Review window @{window=$target[0].window;action='left'} 'Snap left'
+        for($j=0;$j -lt 30 -and $w.Current.BoundingRectangle.Left -ge $prior;$j++){Start-Sleep -Milliseconds 100}
+        if($w.Current.BoundingRectangle.Left -ge $prior){throw 'Windows fixture did not move left'}
+        'PASS private card protocol, isolated session, replay refusal and real window move on Windows'
+    } finally {
+        $server.StandardInput.Close()
+        if(!$server.WaitForExit(5000)){throw 'ChatGPT server did not exit'}
+    }
+}
 $sample=$null
 try{
     $hello=Invoke-Rpc initialize @{protocolVersion='2025-11-25';capabilities=@{elicitation=@{form=@{}}};clientInfo=@{name='test';version='1'}}
@@ -64,6 +118,7 @@ try{
     $status=Invoke-Rpc 'tools/call' @{name='daybreak_status';arguments=@{}}
     if(!($status.result.content[0].text|ConvertFrom-Json).formSupport){throw 'No elicitation support'}
     "PASS single-file MCP handshake, 11 tools and release digests"
+    Test-PrivateConnection $false
     if($Desktop){
         if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Disposable hosted Windows desktop required'}
         Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -98,6 +153,7 @@ try{
         if(!$w.FindFirst($tree::Descendants,$label)){throw 'Incorrect text or click'}
         $null=Invoke-FixtureTool window @{window=$key;action='right'} 'Snap right' $true
         'PASS packaged MCP, unchecked refusal, client-approved entry, button and window layout, independent app result verified'
+        Test-PrivateConnection $true
     }
 } finally {
     $server.StandardInput.Close()

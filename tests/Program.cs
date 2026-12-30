@@ -1,7 +1,7 @@
 using Daybreak.Voice;
 using System.Text.Json;
 
-internal static class Program
+internal static partial class Program
 {
     private static int _checks;
     private static void Check(bool ok,string why)
@@ -130,6 +130,7 @@ internal static class Program
         Check(Failed(Call("controls",new{window})) && pc.Disclosures==3,"window reference expiry");
         server=New();Init(new{elicitation=new{}},"2025-06-18");
         Check(!Failed(Accept(Ask("check_approval"))),"legacy form");
+        CheckCloud();
         Console.WriteLine($"PASS {_checks} protocol, action and approval checks");
         return 0;
     }

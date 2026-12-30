@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 - 2026-12-30
+
+Daybreak can now connect one Windows PC to a private ChatGPT plugin through OpenAI Secure MCP Tunnel. You can start a fresh supported conversation without pairing the tablet to Codex.
+
+- The Windows ZIP includes a launcher, a verified client download and step-by-step setup for another PC. Start in test mode with no desktop commands.
+- Control mode requires a harmless test in each chat and a fresh, single-use review card for each request. A separate result tool reports what happened.
+- Local Codex registration and approval forms remain available.
+
+Use only with a private, single-user tunnel. Configure the plugin on ChatGPT web. Android Voice availability depends on the client and account and has not been verified live. Approvals require an on-screen tap.
+
 ## 2.0.0 - 2026-12-30
 
 Daybreak is now a Windows MCP server that Codex starts on the host PC. Use a single connected conversation in the ChatGPT app to request and review actions.
