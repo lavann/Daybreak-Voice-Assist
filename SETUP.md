@@ -10,17 +10,17 @@ Set up the **Windows PC you want to control** once, then start the host whenever
 
 Use a normal, non-elevated account on Windows 11 x64 with [PowerShell 7.3+](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) and the [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0). Use a private folder only you can write to. Keep the PC awake and signed in while using it. Never disable your screen lock for this.
 
-Download the **Windows ZIP** and **SHA256SUMS.txt** from the [same 2.3.0 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.3.0) into Downloads. The EXE alone lacks the launcher. The build is unsigned. Comparing hashes checks the download against the release.
+Download the **Windows ZIP** and **SHA256SUMS.txt** from the [same 2.4.0 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.4.0) into Downloads. The EXE alone lacks the launcher. The build is unsigned. Comparing hashes checks the download against the release.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
-$archive = 'Daybreak-MCP-v2.3.0-win-x64.zip'
+$archive = 'Daybreak-MCP-v2.4.0-win-x64.zip'
 $zip = Join-Path $downloads $archive
 $sums = Get-Content -LiteralPath (Join-Path $downloads 'SHA256SUMS.txt')
 $sum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($sums -notcontains "$sum  $archive") { throw 'ZIP checksum mismatch' }
-$target = Join-Path $env:LOCALAPPDATA 'Harten\Daybreak-MCP\2.3.0'
+$target = Join-Path $env:LOCALAPPDATA 'Harten\Daybreak-MCP\2.4.0'
 if (Test-Path -LiteralPath $target) { throw 'Destination already exists' }
 Expand-Archive -LiteralPath $zip -DestinationPath $target
 Set-Location -LiteralPath $target
@@ -119,10 +119,33 @@ For a one-off session, use `./Start-Daybreak.ps1 -TunnelId 'tunnel_REPLACE_ME' -
 
 VA requests the client area from that specific window. It never falls back to a monitor screenshot or video. Window contents may change while the card is open. VA rechecks the foreground window, process and title and refuses detected password fields, protected windows, unavailable capture checks and blank images. These checks **cannot identify every secret or change inside the same app**. Assume anything the app draws can be shared with ChatGPT. Daybreak writes no image files. Your chat provider can retain submitted images independently. Use accessible controls instead if the app cannot supply a usable picture.
 
+## 7. Optional mouse and keyboard control
+
+Start on the intended Windows PC. First complete the [tablet check](TABLET-CHECK.md) and image test above. Stop the old launcher with **Ctrl+C**. For a saved connection use the first command below. For one-off access use the second instead.
+
+```powershell
+./Start-Daybreak.ps1 -Resume -Actions -Vision -InputControl
+./Start-Daybreak.ps1 -TunnelId 'tunnel_REPLACE_ME' -Label Study -Actions -Vision -InputControl
+```
+
+Refresh the private plugin's tools on ChatGPT web, open a new chat, check `inputEnabled=true` and complete the harmless approval check. Only you should operate this PC or have access to this tunnel. Do not use this mode with sensitive apps or on a shared desktop. The actual mouse will move, and another person or app could change focus during input. A click or Enter may submit a form. Keep your hands off the PC while the action runs.
+
+1. Ask **“Show me the active window and request one screenshot.”** Review the title request and the separate snapshot request. If you just launched VA, bring a harmless app to the front first.
+2. On the approved **Daybreak card**, choose **Click** and tap the target in the image. Use **Zoom** to enlarge the picture and scroll to small targets. Tap again to adjust the marker. No input is sent while selecting.
+3. Tap **Review click**. Check the frozen marker and window title, then tap **Allow once** or **Decline**. Ask for the Daybreak result. A dispatch receipt does not establish that the app responded as intended. Check the result with a fresh snapshot if necessary.
+4. For **Drag**, tap the start and then the destination. The amber marker is the start and the mint marker is the end. To change them, tap again to restart. You can also move, double-click, right-click or scroll one notch.
+5. Choose **Press key** for Tab, Shift+Tab, Enter, Escape, Space, Backspace, arrows, Home, End, PageUp, PageDown, Ctrl+F, Ctrl+A or Ctrl with Plus, Minus or 0. Choose **Fill empty field** for up to 320 characters of plain, non-sensitive text. This requires an accessible focused empty edit field. It does not press Enter. Credentials, arbitrary key sequences and clipboard commands are out of scope.
+
+For voice targeting, ask **“Read the latest Daybreak result and propose a click on the Play button. Wait for me to approve.”** The client must support image understanding. Verify the marker yourself. A downloaded picture or ordinary chat attachment cannot control VA.
+
+Each snapshot supports one proposal, including declined requests, in the original conversation. Finish the review within 60 seconds of capture. If a new request replaces the snapshot, the window moves, focus changes or the contents change, request a fresh image. VA re-renders the selected window locally to compare it. That check sends no second image to the chat. Animated content, games, tooltips and some browsers may fail this check. Use accessible controls or a supported browser action instead. Never automatically retry an uncertain action.
+
+To disable input, stop VA and relaunch without `-InputControl`. The saved profile and Windows sign-in shortcut never enable it.
+
 ## Disconnect or remove
 
 Press **Ctrl+C** in the Windows console. Stop the client before switching modes. Run `./Start-Daybreak.ps1 -Forget` to remove the saved profile and sign-in link. Remove the private plugin from ChatGPT, revoke the dedicated key and remove the tunnel in Platform settings. Delete the extracted folder when finished. These steps leave existing Codex registrations alone.
 
 ## Optional local Codex alternative
 
-For an existing Codex workflow, use the ZIP's `Register-Daybreak.ps1` instead of the tunnel launcher with the Codex CLI installed. It runs `codex mcp add daybreak -- <absolute-path-to-Daybreak.Mcp.exe> --mcp` for your Windows user. A different existing registration is left intact. Review it with `codex mcp get daybreak` before replacing it. Start a new Codex conversation, check `daybreak_status` and use `daybreak_check_approval` to test the client form. This mode uses 45-second forms. Remote use of this local registration requires [Codex remote connections](https://learn.chatgpt.com/docs/remote-connections). For optional vision on a fresh local registration use `./Register-Daybreak.ps1 -Vision`. This adds `--vision` after `--mcp`. Existing registrations are never overwritten. To unregister, end the task and run `codex mcp remove daybreak`. Revoke any paired remote access separately in Connections.
+For an existing Codex workflow, use the ZIP's `Register-Daybreak.ps1` instead of the tunnel launcher with the Codex CLI installed. It runs `codex mcp add daybreak -- <absolute-path-to-Daybreak.Mcp.exe> --mcp` for your Windows user. A different existing registration is left intact. Review it with `codex mcp get daybreak` before replacing it. Start a new Codex conversation, check `daybreak_status` and use `daybreak_check_approval` to test the client form. This mode uses 45-second forms. Remote use of this local registration requires [Codex remote connections](https://learn.chatgpt.com/docs/remote-connections). For optional vision on a fresh local registration use `./Register-Daybreak.ps1 -Vision`. This adds `--vision` after `--mcp`. For reviewed keyboard and mouse tools on a fresh local registration, use `./Register-Daybreak.ps1 -Vision -InputControl`, equivalent to `--mcp --vision --input`. Local Codex uses approval forms with text and image coordinates. Interactive markers are part of the ChatGPT card. Existing registrations are never overwritten. To unregister, end the task and run `codex mcp remove daybreak`. Revoke any paired remote access separately in Connections.

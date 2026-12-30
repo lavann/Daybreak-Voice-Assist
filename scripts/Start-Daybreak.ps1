@@ -12,9 +12,11 @@ param(
     [Parameter(Mandatory,ParameterSetName='Disable')][switch]$DisableStartup,
     [Parameter(Mandatory,ParameterSetName='Forget')][switch]$Forget,
     [Parameter(ParameterSetName='Resume')][Parameter(ParameterSetName='Run')][switch]$Actions,
-    [Parameter(ParameterSetName='Resume')][Parameter(ParameterSetName='Run')][switch]$Vision
+    [Parameter(ParameterSetName='Resume')][Parameter(ParameterSetName='Run')][switch]$Vision,
+    [Parameter(ParameterSetName='Resume')][Parameter(ParameterSetName='Run')][switch]$InputControl
 )
 $ErrorActionPreference='Stop'
+if($InputControl -and !$Vision){throw 'Input control requires -Actions -Vision and individual reviews.'}
 if($Vision -and !$Actions){throw 'Vision requires -Actions and individual reviews. Probe mode never captures images.'}
 $version='v0.0.23'
 $zipHash='9a6916c05318ec1eca4caeb2b1706e6f888560476633784aa93b887519bc5e36'
@@ -123,9 +125,11 @@ $mode='--chatgpt-probe'
 if($Actions){
     Write-Warning 'Control allows approved actions on this unlocked desktop. Anyone with raw tunnel access could issue a decision. Use only a private account and a dedicated tunnel that only you can access.'
     if($Vision){Write-Warning 'Vision permits one reviewed active window image at a time. It can include private content and will reach the connected chat.'}
+    if($InputControl){Write-Warning 'Input control moves the real pointer and sends reviewed actions to the foreground app. Keep hands off the PC during a gesture. Never share this connection.'}
     if((Read-Host 'Type PRIVATE after checking access and testing the card') -cne 'PRIVATE'){throw 'Control was not started.'}
     $mode='--chatgpt'
     if($Vision){$mode+=' --vision'}
+    if($InputControl){$mode+=' --input'}
 }
 $start=[Diagnostics.ProcessStartInfo]::new($client)
 $start.UseShellExecute=$false

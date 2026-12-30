@@ -26,11 +26,20 @@ internal static partial class Program
         public bool ForegroundAvailable=true;
         public int Captures;
         public bool ChangeDuringCapture;
-        public Reply Capture(SharedWindow w,long deadline)
+        public Surface Screen=new(new(-2000,60,1600,900,144,12),1280,720,"Example","field");
+        public Gesture? LastInput;
+        public Reply Input(SharedWindow w,Surface image,Gesture action,long deadline)
+        {
+            if(image!=Screen)return Reply.Fail("Changed");
+            LastInput=action;
+            Actions++;
+            return Reply.Done("Sent");
+        }
+        public Reply Capture(SharedWindow w,long deadline,bool bindInput)
         {
             Captures++;
             if(ChangeDuringCapture)ForegroundAvailable=false;
-            return new(true,"Simulated image",[255,216,255,217]);
+            return new(true,"Simulated image",[255,216,255,217],bindInput?Screen:null);
         }
         public Reply Navigate(SharedWindow w,string action){Actions++;return Reply.Done("Sent");}
         public SharedWindow[] Windows(){Disclosures++;return [BrowserWindow];}
@@ -142,6 +151,7 @@ internal static partial class Program
         Check(!Failed(Accept(Ask("check_approval"))),"legacy form");
         CheckCloud();
         CheckVision();
+        CheckGestures();
         Console.WriteLine($"PASS {_checks} protocol, action and approval checks");
         return 0;
     }

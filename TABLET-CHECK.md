@@ -25,3 +25,14 @@ Try each of these separately. Start a **fresh chat per row**, using the same pri
 - **Locked, restarted or disconnected** — reconnect and start the check again. Never repeat a real action to test a lost reply.
 
 Use control only from a client that completes the check. OpenAI documents [custom connections](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) on web and [Voice approvals](https://help.openai.com/en/articles/20001274-chatgpt-voice) on screen.
+
+
+## Optional input check after probe and vision pass
+
+This separate check requires [input control](SETUP.md#7-optional-mouse-and-keyboard-control) on the target PC. Use a disposable blank drawing in Paint. Confirm the active app and approve a single picture. If there is no interactive Daybreak preview, record that limitation. Never use a sensitive window for this test.
+
+- Pick **Click**, tap inside the drawing area and check that only a marker appears. Choose **Review click** and **Decline**. The drawing should be unchanged.
+- Get a fresh image and repeat. Tap **Allow once** and verify that the mark appears at the chosen point in the next screenshot.
+- On a new screenshot choose **Drag** and select two points. Check both markers before approving. Verify the line in a new image.
+- For a negative test, move the window on the PC between review and approval. VA should refuse the stale request. Confirm there was no extra mark.
+- Optionally focus an empty, accessible test field and use **Fill empty field** with a harmless word. Confirm it appears without submitting. If the app cannot expose reliable focus, record the failure and stop.

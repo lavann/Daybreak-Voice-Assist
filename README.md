@@ -2,9 +2,18 @@
 
 Ask ChatGPT to open Minecraft, search in your default browser or move a window on your Windows PC. Check the exact request on a Daybreak card and tap **Allow once** or **Decline**.
 
-**[Get the Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.3.0) · [Set up another PC](SETUP.md) · [Tests and limits](docs/verification.md)**
+**[Get the Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.4.0) · [Set up another PC](SETUP.md) · [Tests and limits](docs/verification.md)**
 
-## New in 2.3 · Ask about one window
+## New in 2.4 · Tap the screenshot
+
+[Enable input control](SETUP.md#7-optional-mouse-and-keyboard-control) on the PC you want to operate. Request a fresh window image in a compatible chat. Tap a target in the Daybreak preview, choose **Review click**, check the marker and tap **Allow once**. You can also ask by voice, for example **“Use the screenshot to propose clicking the blue Play button.”** Check the proposed position before approving.
+
+- Move the pointer, click, double-click, right-click, scroll one notch or pick a start and end for a drag.
+- Press one supported key or shortcut, or fill a focused empty text field. All require individual review.
+- Each image can target one proposal within 60 seconds. A new proposal consumes the target even if declined. VA checks the window, location, focus and pixels again before acting. A changed screen needs a new image.
+- Input stays off unless explicitly enabled. It moves the real pointer and can activate consequential actions. Use it only on a private host with nobody else operating the PC. Native Android app support remains unverified.
+
+## Ask about one window
 
 [Enable vision](SETUP.md#6-optional-window-inspection) explicitly with `-Actions -Vision`. Ask **“Which window is in front?”** to review the app and title. Then ask **“Show me that window and tell me what you see.”** A second approval shares a single image of that app's client area. Ask for the Daybreak result within one minute. Your chat client interprets the image if it supports vision. VA runs no local AI service.
 
@@ -42,16 +51,20 @@ Keep only one client running per tunnel. Stop it with **Ctrl+C**. Daybreak runs 
 | `daybreak_controls` | Share up to 24 accessible labels and IDs in a selected window. |
 | `daybreak_active_window` | With vision enabled, share the foreground app, its title and a temporary ID after approval. |
 | `daybreak_screenshot` | With vision enabled, share one approved foreground window image. |
+| `daybreak_pointer` | One reviewed point in a fresh snapshot. Supports click, double-click, right-click, move and vertical scroll. |
+| `daybreak_drag` | One straight left-button drag between two points in the same window. |
+| `daybreak_key` | One supported navigation key or shortcut on the same focused control. |
+| `daybreak_write` | Fill a focused, empty accessible field without sending Enter. |
 | `daybreak_click` | Invoke one identified button or hyperlink. |
 | `daybreak_type` | Set a short value in one empty non-password field without pressing Enter. |
 
-Allowed app names include Calculator, Notepad, Paint, Minecraft Launcher, Minecraft, Minecraft for Windows, Microsoft Edge, Firefox, Google Chrome, Word, Excel, PowerPoint, Spotify and Photos. Installed names must match. In local Codex mode only, for a trusted additional Start entry, add `--allow-app "Exact display name"` after `--mcp` when registering. There is no arbitrary executable, command, URL, script or coordinate tool.
+Allowed app names include Calculator, Notepad, Paint, Minecraft Launcher, Minecraft, Minecraft for Windows, Microsoft Edge, Firefox, Google Chrome, Word, Excel, PowerPoint, Spotify and Photos. Installed names must match. In local Codex mode only, for a trusted additional Start entry, add `--allow-app "Exact display name"` after `--mcp` when registering. Coordinates are limited to the approved image. Arbitrary executables, scripts, raw key sequences and desktop coordinates are unsupported.
 
 ## Privacy and trust
 
 Use the private plugin only with a dedicated single-user tunnel. Anyone with raw access to the tunnel could submit a decision. Do not share the connection. Review titles and labels as untrusted data, keep secrets out of prompts and check the selected window. Approved results pass through OpenAI. External searches go to Google.
 
-In tunnel mode, `daybreak_result` returns the latest outcome in the same conversation. Only the card receives the one-use ticket in a compatible host. The card calls `daybreak_review`, an app-only tool. Each request expires after 90 seconds. Three minutes of inactivity clears chat state. Missing session metadata leaves only status available. Local Codex uses a separate 45-second approval form.
+In tunnel mode, `daybreak_result` returns the latest outcome in the same conversation. Only the card receives the one-use ticket in a compatible host. The card calls `daybreak_review`, an app-only tool. Reviews expire after at most 90 seconds. Input reviews also expire with their snapshot. Three minutes of inactivity clears chat state. Missing session metadata leaves only status available. Local Codex uses a separate 45-second approval form.
 
 ## Development
 
@@ -59,7 +72,7 @@ Use Windows x64, PowerShell 7.3+ and .NET SDK 10. The [verification guide](docs/
 
 ```powershell
 ./scripts/Build.ps1
-./scripts/Test-Package.ps1 -Directory artifacts/v2.3.0
+./scripts/Test-Package.ps1 -Directory artifacts/v2.4.0
 ```
 
 The [v1 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v1.0.0) retains the original standalone voice application.

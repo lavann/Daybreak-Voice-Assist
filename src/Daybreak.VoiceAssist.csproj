@@ -5,7 +5,7 @@
     <TargetFramework Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(NETCoreSdkVersion)', '10.0.100'))">net10.0-windows</TargetFramework>
     <AssemblyName>Daybreak.Mcp</AssemblyName>
     <RootNamespace>Daybreak.Voice</RootNamespace>
-    <Version>2.3.0</Version>
+    <Version>2.4.0</Version>
     <Product>Daybreak Windows MCP</Product>
     <Description>Windows desktop tools for Codex and private ChatGPT connections</Description>
     <Authors>Harten Daybreak contributors</Authors>

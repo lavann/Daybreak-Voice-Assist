@@ -54,7 +54,7 @@ try{
         }
         throw 'Test timed out'
     }
-    $null=Invoke-TestRequest 1 initialize @{clientInfo=@{name='daybreak_test';title='Daybreak test';version='2.3.0'};capabilities=@{experimentalApi=$true}}
+    $null=Invoke-TestRequest 1 initialize @{clientInfo=@{name='daybreak_test';title='Daybreak test';version='2.4.0'};capabilities=@{experimentalApi=$true}}
     Invoke-TestRequest 0 initialized @{}
     $testThread=(Invoke-TestRequest 2 'thread/start' @{ephemeral=$true;approvalPolicy='on-request';approvalsReviewer='user';sandbox='read-only';cwd=$profileRoot}).thread.id
     $list=Invoke-TestRequest 3 'mcpServerStatus/list' @{threadId=$testThread;limit=100}

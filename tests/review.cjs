@@ -34,10 +34,19 @@ const source=fs.readFileSync(path.join(__dirname,'../src/Review.html'),'utf8');
           if(method==='tools/call'){
             window.calls.push(params);
             const content=[{type:'text',text:'Decision received'}];
-            if(action==='allow'){
+            if(params.name!=='daybreak_review'){
+              const {x,y,toX,toY}=params.arguments;
+              const item={host:'Study',ticket:'d'.repeat(32),review:'Confirm selected target',expires:Date.now()+40000,
+                preview:{image:window.fixture,width:1200,height:600,x,y,toX,toY}};
+              send({id,result:{_meta:{daybreakReview:item}}});
+              return;
+            }
+            if(action==='allow'&&params.arguments.ticket.startsWith('b')){
               const sample=document.createElement('canvas');
-              sample.width=80;sample.height=40;
-              content.push({type:'image',mimeType:'image/jpeg',data:sample.toDataURL('image/jpeg').split(',')[1]});
+              sample.width=1200;sample.height=600;
+              window.fixture=sample.toDataURL('image/jpeg').split(',')[1];
+              content[0].text=JSON.stringify({summary:'Decision received',snapshot:'a'.repeat(16),width:1200,height:600,keyboard:true,expires:Date.now()+60000});
+              content.push({type:'image',mimeType:'image/jpeg',data:window.fixture});
             }
             send({id,result:{content}});
           }
@@ -64,7 +73,33 @@ const source=fs.readFileSync(path.join(__dirname,'../src/Review.html'),'utf8');
         assert.equal(await button.isVisible(),false);
         if(action==='allow'){
           await app.locator('#view').waitFor();
-          assert.equal(await app.locator('#view').evaluate(v=>v.naturalWidth),80);
+          const pic=app.locator('#view'),drag=width===1024;
+          assert.equal(await pic.evaluate(v=>v.naturalWidth),1200);
+          assert.ok(await app.locator('#propose').isDisabled());
+          if(drag)await app.locator('#action').selectOption('drag');
+          const box=await pic.boundingBox();
+          assert.ok(box.width<=620 && Math.abs(box.width/box.height-2)<0.01);
+          await pic.tap({position:{x:box.width/4,y:box.height/2}});
+          await app.locator('#start').waitFor();
+          if(drag){
+            assert.ok(await app.locator('#propose').isDisabled());
+            await pic.tap({position:{x:box.width*3/4,y:box.height/4}});
+            await app.locator('#end').waitFor();
+          }
+          await app.locator('#propose').evaluate(b=>b.click());
+          assert.equal(await p.evaluate(()=>window.calls.length),1);
+          await app.locator('#propose').tap();
+          await app.getByText('Confirm selected target').waitFor();
+          const proposal=await p.evaluate(()=>window.calls[1]);
+          assert.equal(proposal.name,drag?'daybreak_drag':'daybreak_pointer');
+          assert.ok(Math.abs(proposal.arguments.x-300)<4 && Math.abs(proposal.arguments.y-300)<4);
+          if(drag)assert.ok(Math.abs(proposal.arguments.toX-900)<4 && Math.abs(proposal.arguments.toY-150)<4);
+          await app.locator('#start').waitFor();
+          assert.equal(await p.evaluate(()=>window.calls.length),2);
+          await app.locator('#allow:enabled').waitFor();
+          await app.locator(drag?'#deny':'#allow').tap();
+          await app.getByText('Decision received').waitFor();
+          assert.deepEqual(await p.evaluate(()=>window.calls.slice(2)),[{name:'daybreak_review',arguments:{ticket:'d'.repeat(32),choice:drag?'deny':'allow'}}]);
         }else assert.equal(await app.locator('#view').isVisible(),false);
       }
       assert.deepEqual(network,[]);

@@ -5,7 +5,7 @@ The release is built on a Windows runner using .NET 10. The server is unsigned. 
 ## Reproducible checks
 
 - `scripts/Build.ps1` runs the protocol suite with a simulated desktop. It checks unsupported clients, refusal, cancellation, expiry, replay, app replacement, stale targets and input validation. The suite never changes the local desktop.
-- `scripts/Test-Package.ps1 -Directory artifacts/v2.3.0` checks the standalone executable against the ZIP, checksums, MCP handshake, status and process exit when the client disconnects.
+- `scripts/Test-Package.ps1 -Directory artifacts/v2.4.0` checks the standalone executable against the ZIP, checksums, MCP handshake, status and process exit when the client disconnects.
 - The hosted Windows workflow uses a purpose-built test app. It verifies that the password field is excluded and a rejected entry has no effect. A simulated client then approves a field and button. The receiving app checks the exact outcome. This is an isolated protocol test, not a live device approval.
 - With the Codex CLI installed, run `scripts/Test-Codex.ps1 -Bundle <extracted-folder>` to test registration and the no-op in a disposable Codex profile. It checks the expected server and ephemeral thread before replying to the test form. It performs no model task and does not change the live Codex registration.
 
@@ -24,6 +24,14 @@ Local Codex uses elicitation. The pinned [tunnel dispatcher](https://github.com/
 - On a disposable Windows runner the package test checks refusal on a password fixture and requests one image of a dedicated foreground test app. It decodes the card and result, checks that the same JPEG reached both and samples the two expected colours. No image is uploaded as a build artifact.
 - The Windows helper uses [PrintWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-printwindow) with the client-only flag. It requires successful capture-affinity checks and rejects a detected password control. The operation is limited to one worker. A blocked renderer can occupy the worker until it returns or the process closes. After four seconds the request fails. VA discards late results. The source limit is nine million pixels. JPEG output is at most 1280 pixels on its longest edge and 240 KiB.
 - The ChatGPT card gets a preview. The requesting conversation can retrieve the same image once, for up to 60 seconds or until replaced. In local Codex mode the accepted form returns an MCP image directly. VA does not write an image file. The receiving chat's retention and display policies still apply. No Android or live cloud image support is established by these tests.
+
+## Screenshot input
+
+The review card maps a point in the rendered image rectangle to zero-based JPEG pixels. The Windows host maps each pixel centre to the original client area in physical screen coordinates, including negative monitor origins. `tests/GestureChecks.cs` exercises malformed requests, isolation, replay, timeouts, displacement and changed image or keyboard focus. The touch fixture checks scaled taps, two-marker drags, synthetic clicks, review and refusal.
+
+The Windows job uses a dedicated two-colour test app to report a click, a drag between its panels, a key and the exact text received. Input checks run on the disposable hosted desktop. The loopback tunnel test runs in probe mode only.
+
+An input-enabled chat keeps the approved JPEG and its target in memory for up to 60 seconds, even if the chat retrieved the image earlier. A proposal consumes that target and includes a preview only in widget metadata. Window identity, coordinates, DPI, focus and a fingerprint of the full-resolution client pixels are rechecked locally. Pointer paths are hit-tested. A check cannot prevent all races after verification or tell what an application will do. The foreground window can change at dispatch. Treat visible labels and images as untrusted. Windows can [reject injected input](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput). VA does not elevate or retry a failed operation.
 
 ## Limits
 

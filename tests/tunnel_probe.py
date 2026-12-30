@@ -236,7 +236,7 @@ try:
         return rpc(
             "initialize",
             {
-                "clientInfo": {"name": "daybreak-test", "version": "2.3.0"},
+                "clientInfo": {"name": "daybreak-test", "version": "2.4.0"},
                 "protocolVersion": "2025-11-25",
                 "capabilities": {},
             },
@@ -257,7 +257,7 @@ try:
         status("fixture-a")["host"] == "Study"
         and status("fixture-a")["mode"] == "probe"
     )
-    resource = rpc("resources/read", {"uri": "ui://daybreak/confirm-2-3.html"})
+    resource = rpc("resources/read", {"uri": "ui://daybreak/confirm-2-4.html"})
     assert "daybreak_review" in resource["contents"][0]["text"]
 
     def review(choice):

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 - 2026-12-30
+
+- Tap a point on an approved Daybreak screenshot or ask for a target by voice. Check the marker and approve the gesture separately. Zoom, click, double-click, right-click, move, scroll and two-point drag are available on compatible cards.
+- Press supported keys and shortcuts or fill an accessible empty field. The Windows launcher requires `-Actions -Vision -InputControl`. Sign-in startup stays in probe mode.
+- One snapshot supports one proposal for up to 60 seconds. VA checks the selected window, focus, position and pixels again before dispatch.
+- Includes the [tablet checklist](https://github.com/lavann/Daybreak-Voice-Assist/blob/v2.4.0/TABLET-CHECK.md). Native Android Voice and card compatibility still require a real device test.
+
 ## 2.3.0 - 2026-12-30
 
 - Enable optional window inspection with `-Actions -Vision` or use `--mcp --vision` in a trusted local client. Probe mode and sign-in startup keep it off.

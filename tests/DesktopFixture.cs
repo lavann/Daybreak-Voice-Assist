@@ -18,9 +18,21 @@ internal static class DesktopFixture
                 Text="Daybreak colour fixture",ClientSize=new System.Drawing.Size(480,240),
                 BackColor=System.Drawing.Color.DarkBlue
             };
-            frame.Controls.Add(new System.Windows.Forms.Panel{Dock=System.Windows.Forms.DockStyle.Left,
-                Width=240,BackColor=System.Drawing.Color.OrangeRed});
-            frame.Shown+=(_,_)=>frame.Activate();
+            var pad=new System.Windows.Forms.Panel{Dock=System.Windows.Forms.DockStyle.Left,
+                Width=240,BackColor=System.Drawing.Color.OrangeRed};
+            var entry=new System.Windows.Forms.TextBox{Left=280,Top=175,Width=140,AccessibleName="Input fixture"};
+            frame.Controls.Add(pad);
+            frame.Controls.Add(entry);
+            bool pressed=false;
+            pad.MouseDown+=(_,e)=>pressed=e.Button==System.Windows.Forms.MouseButtons.Left && Math.Abs(e.X-120)<8 && Math.Abs(e.Y-120)<8;
+            pad.MouseUp+=(_,e)=>{
+                if(pressed && Math.Abs(e.Y-120)<8)
+                    frame.Text=Math.Abs(e.X-120)<8?"Daybreak clicked":Math.Abs(e.X-360)<8?"Daybreak dragged":"Wrong coordinates";
+                pressed=false;
+            };
+            entry.KeyDown+=(_,e)=>{if(e.KeyCode==System.Windows.Forms.Keys.Right)frame.Text="Daybreak key received";};
+            entry.TextChanged+=(_,_)=>{if(entry.Text=="Apricot")frame.Text="Daybreak text received";};
+            frame.Shown+=(_,_)=>{frame.Activate();entry.Focus();};
             System.Windows.Forms.Application.Run(frame);
             return true;
         }

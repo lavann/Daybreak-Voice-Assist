@@ -56,22 +56,22 @@ function Invoke-FixtureTool([string]$Tool,$Arguments,[string]$ExpectedText,[bool
     return $second.result.content[0].text
 }
 function Test-PrivateConnection([bool]$Control){
-    $mode=if($Control){'--chatgpt --vision'}else{'--chatgpt-probe'}
+    $mode=if($Control){'--chatgpt --vision --input'}else{'--chatgpt-probe'}
     $setup.Arguments="$mode --label Studio"
     $server=[Diagnostics.Process]::Start($setup)
     function Invoke-Chat([string]$Name,[hashtable]$Values=@{},[string]$Session='test-a'){
         $packet=Invoke-Rpc 'tools/call' @{name="daybreak_$Name";arguments=$Values;_meta=@{'openai/session'=$Session}}
-        if($packet.error){throw "Unexpected error for $Name"}
+        if($packet.error){throw "Unexpected error for $Name. $($packet.error.message)"}
         return $packet.result
     }
     function Request-Review([string]$Name,$Values,[string]$Expected){
         $request=Invoke-Chat $Name $Values
         $card=$request._meta.daybreakReview
-        if(!$card.ticket -or $card.host -ne 'Studio' -or !$card.review.Contains($Expected)){throw "Unexpected $Name review"}
+        if(!$card.ticket -or $card.host -ne 'Studio' -or !$card.review.Contains($Expected)){throw "Unexpected $Name review. $($request.content[0].text)"}
         if($request.content[0].text.Contains($card.ticket)){throw 'Ticket in model output'}
         if(!(Invoke-Chat review @{ticket=$card.ticket;choice='allow'} 'test-b').isError){throw 'Cross-chat decision'}
         $answer=Invoke-Chat review @{ticket=$card.ticket;choice='allow'}
-        if($answer.isError -or !(Invoke-Chat review @{ticket=$card.ticket;choice='allow'}).isError){throw "Review failed for $Name"}
+        if($answer.isError -or !(Invoke-Chat review @{ticket=$card.ticket;choice='allow'}).isError){throw "Review failed for $Name. $($answer.content[0].text)"}
         $result=Invoke-Chat result
         if($result.content[0].text -ne $answer.content[0].text){throw 'Receipt mismatch'}
         return $result.content[0].text
@@ -80,7 +80,7 @@ function Test-PrivateConnection([bool]$Control){
         $null=Invoke-Rpc initialize @{protocolVersion='2025-11-25';capabilities=@{}}
         Send-Packet @{jsonrpc='2.0';method='notifications/initialized'}
         $tools=(Invoke-Rpc 'tools/list' @{}).result.tools
-        $expectedCount=if($Control){15}else{4}
+        $expectedCount=if($Control){19}else{4}
         if($tools.Count -ne $expectedCount){throw 'Wrong ChatGPT tool set'}
         $resource=($tools|Where-Object name -eq 'daybreak_check_approval')._meta.ui.resourceUri
         $page=(Invoke-Rpc 'resources/read' @{uri=$resource}).result.contents[0].text
@@ -145,8 +145,51 @@ function Test-PrivateConnection([bool]$Control){
                 $b=$bitmap.GetPixel([int]($bitmap.Width*3/4),[int]($bitmap.Height/2))
                 if($a.R -lt 180 -or $a.B -gt 70 -or $b.B -lt 90 -or $b.R -gt 50){throw 'Wrong image contents'}
             } finally {$bitmap.Dispose();$stream.Dispose()}
-            $verified=$true
             'PASS approved active window image, client pixels, password protection and one-use receipt'
+            function Confirm-FixtureChange([string]$Caption) {
+                for($n=0;$n -lt 30;$n++){
+                    if($form.Current.Name -eq $Caption){return}
+                    Start-Sleep -Milliseconds 100
+                }
+                throw "The test window did not confirm $Caption"
+            }
+            function Get-FixtureImage([string]$Caption) {
+                Confirm-FixtureChange $Caption
+                $current=Request-Review active_window @{} 'current app name'|ConvertFrom-Json
+                if($current.untrustedTitle -ne $Caption -or $current.untrustedApp -ne 'VoiceChecks'){throw 'Wrong test target'}
+                $shot=Request-Review screenshot @{window=$current.window} $Caption|ConvertFrom-Json
+                if(!$shot.snapshot){throw 'Snapshot has no input binding'}
+                return $shot
+            }
+            $point=$result.content[0].text|ConvertFrom-Json
+            if(!$point.snapshot){throw 'Snapshot coordinates unavailable'}
+            $x=[int]($point.width/4);$y=[int]($point.height/2)
+            $mouse=@{snapshot=$point.snapshot;action='click';x=$x;y=$y}
+            $proposal=Invoke-Chat pointer $mouse
+            $mark=$proposal._meta.daybreakReview.preview
+            if(!$mark -or $mark.x -ne $x -or $mark.y -ne $y -or $mark.image -ne $result.content[1].data){throw 'Wrong target marker'}
+            if($form.Current.Name -ne 'Daybreak colour fixture'){throw 'Unapproved click'}
+            $clicked=Invoke-Chat review @{ticket=$proposal._meta.daybreakReview.ticket;choice='allow'}
+            if($clicked.isError){throw ('Click failed. '+$clicked.content[0].text)}
+            Confirm-FixtureChange 'Daybreak clicked'
+            'PASS screenshot click reached the selected pixel'
+            $point=Get-FixtureImage 'Daybreak clicked'
+            $null=Request-Review drag @{snapshot=$point.snapshot;x=$x;y=$y;toX=[int]($point.width*3/4);toY=$y} 'Drag from'
+            Confirm-FixtureChange 'Daybreak dragged'
+            'PASS drag reached the reviewed endpoint'
+            $namedEntry=[System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty,'Input fixture')
+            $entry=$form.FindFirst($tree::Descendants,$namedEntry)
+            if(!$entry){throw 'No keyboard test field'}
+            $entry.SetFocus()
+            Start-Sleep -Milliseconds 150
+            $point=Get-FixtureImage 'Daybreak dragged'
+            if(!$point.keyboard){throw 'Could not bind keyboard focus'}
+            $null=Request-Review key @{snapshot=$point.snapshot;action='Right'} 'Press Right'
+            $point=Get-FixtureImage 'Daybreak key received'
+            $null=Request-Review write @{snapshot=$point.snapshot;text='Apricot'} 'Apricot'
+            Confirm-FixtureChange 'Daybreak text received'
+            $verified=$true
+            'PASS keyboard and empty field entry independently confirmed'
         } finally {
             if(!$picture.HasExited){
                 $picture.Refresh()

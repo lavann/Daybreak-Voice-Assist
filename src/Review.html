@@ -18,7 +18,22 @@ h1{font-size:19px;line-height:1.25;margin:10px 0;overflow-wrap:anywhere}
 #request{white-space:pre-wrap;border-radius:11px;padding:14px;background:var(--tile);overflow-wrap:anywhere;unicode-bidi:isolate}
 #note{color:var(--muted);font-size:13px}
 #out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16em;overflow:auto}
-#view{width:100%;max-height:350px;object-fit:contain;margin-top:12px;border-radius:8px;background:var(--tile)}
+#viewport{overflow:auto;max-height:374px;background:var(--tile);text-align:center;margin:10px 0;border-radius:10px;line-height:0}
+#stage{position:relative;display:inline-block;max-width:100%;vertical-align:top}
+#view{display:block;max-width:100%;max-height:360px;width:auto;height:auto;touch-action:manipulation;user-select:none}
+#stage.zoom,#stage.zoom #view{max-width:none;max-height:none}
+#stage.pick #view{cursor:crosshair}
+.pin{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border:3px solid #ffbd45;border-radius:50%;box-shadow:0 0 0 1px #221700,0 1px 7px #0006,inset 0 0 0 1px #221700;pointer-events:none}
+.pin:after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:4px;width:4px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #111}
+#end{border-color:#40e6c8}
+#tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:10px}
+select,input{width:100%;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--tile);padding:8px;font:inherit}
+#tools> :is(#point,#key,#text,#propose){grid-column:1/-1}
+#point{font-size:14px;color:var(--accent);overflow-wrap:anywhere}
+#propose{background:var(--tile);color:var(--accent)}
+#note{margin:10px 0}
+#out:empty{display:none}
+#request:empty{display:none}
 button{border:1px solid var(--line);background:none;min-height:48px;color:inherit;border-radius:12px;font:inherit;font-weight:650;flex:1;padding:8px;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.5;cursor:default}
 #allow{background:#f7b949;color:#231e11;border-color:transparent}
@@ -31,10 +46,23 @@ button:focus-visible{outline:3px solid var(--accent)}
 <header>DAYBREAK <span id="timer"></span></header>
 <h1 id="host">Review request</h1>
 <p id="request">Waiting for the connected host…</p>
+<div id="viewport" hidden><div id="stage"><img hidden id="view" draggable="false" alt="Approved window snapshot">
+<span class="pin" id="start" hidden></span><span class="pin" id="end" hidden></span></div></div>
+<div id="tools" hidden>
+<select id="action" aria-label="Input action">
+<option value="click">Click</option><option value="double_click">Double-click</option><option value="right_click">Right-click</option>
+<option value="move">Move pointer</option><option value="scroll_up">Scroll up</option><option value="scroll_down">Scroll down</option>
+<option value="drag">Drag</option><option value="key">Press key</option><option value="write">Fill empty field</option>
+</select>
+<button id="zoom">Zoom</button>
+<select id="key" hidden aria-label="Key or shortcut"></select>
+<input id="text" hidden aria-label="Text for empty field" maxlength="320" autocomplete="off" placeholder="Non-sensitive text only">
+<div id="point" role="status"></div>
+<button id="propose" disabled>Review click</button>
+</div>
 <p id="note">Check the PC and the complete request. Only approve what you asked for.</p>
 <div class="choices" hidden><button id="deny">Decline</button><button id="allow">Allow once</button></div>
 <div role="status" aria-live="polite" id="out"></div>
-<img hidden id="view" alt="Approved window snapshot">
 </main>
 <script>
 "use strict";
@@ -51,12 +79,99 @@ function call(method,params){
  });
 }
 function size(){if(ready)notify("ui/notifications/size-changed",{height:document.documentElement.offsetHeight})}
+const pic=el('view'),stage=el('stage'),menu=el('action');
+let shot=null,from=null,to=null,version=0;
+for(const key of ['Tab','Shift+Tab','Enter','Escape','Space','Backspace','Left','Right','Up','Down','Home','End','PageUp','PageDown','Ctrl+F','Ctrl+A','Ctrl+Plus','Ctrl+Minus','Ctrl+0'])el('key').add(new Option(key,key));
+function clearPicture(){
+ version++;shot=null;from=to=null;stage.className='';el('zoom').textContent='Zoom';
+ el('viewport').hidden=pic.hidden=el('tools').hidden=el('start').hidden=el('end').hidden=true;
+ el('text').value='';pic.onload=pic.onerror=null;pic.removeAttribute('src');
+}
+function mark(id,p){
+ const pin=el(id);pin.hidden=!p;
+ if(p){pin.style.left=((p.x+.5)/pic.naturalWidth*100)+'%';pin.style.top=((p.y+.5)/pic.naturalHeight*100)+'%'}
+}
+function update(){
+ if(!shot)return;
+ const a=menu.value,key=a==='key',write=a==='write',drag=a==='drag';
+ el('key').hidden=!key;el('text').hidden=!write;
+ stage.classList.toggle('pick',!key&&!write);
+ mark('start',from);mark('end',to);
+ const coords=p=>'('+p.x+', '+p.y+')';
+ el('point').textContent=key?'Applies to the focused control.':write?'No Enter or submit.':
+   !from?(drag?'Tap the start of the drag.':'Tap the target in the image.'):
+   coords(from)+(drag?(to?' → '+coords(to):' · Tap the destination.'):' · Tap to adjust');
+ el('propose').disabled=write?!el('text').value.trim():!key&&(!from||drag&&!to);
+ el('propose').textContent=key?'Review '+el('key').value:write?'Review text':'Review '+menu.selectedOptions[0].text.toLowerCase();
+ size();
+}
+menu.onchange=()=>{from=to=null;el('text').value='';update()};
+el('key').onchange=el('text').oninput=update;
+el('zoom').onclick=()=>{el('zoom').textContent=stage.classList.toggle('zoom')?'Fit':'Zoom';size()};
+pic.onclick=e=>{
+ if(!shot||!e.isTrusted||Date.now()>=shot.expires||!stage.classList.contains('pick'))return;
+ const box=pic.getBoundingClientRect();
+ const p={x:Math.floor((e.clientX-box.left)*shot.width/box.width),y:Math.floor((e.clientY-box.top)*shot.height/box.height)};
+ if(p.x<0||p.y<0||p.x>=shot.width||p.y>=shot.height)return;
+ if(menu.value==='drag'&&from&&!to)to=p;else{from=p;to=null}
+ update();
+};
+function showImage(data,details,review=false){
+ if(typeof data!=='string'||data.length>327680||!data||!/^[a-zA-Z0-9+/]+=*$/.test(data))return;
+ const v=++version;
+ pic.onload=()=>{
+   if(v!==version)return;
+   pic.hidden=el('viewport').hidden=false;
+   if(details && details.width===pic.naturalWidth && details.height===pic.naturalHeight){
+     if(review){
+       if(Number.isInteger(details.x))mark('start',{x:details.x,y:details.y});
+       if(Number.isInteger(details.toX))mark('end',{x:details.toX,y:details.toY});
+       setTimeout(()=>{if(v===version&&!used)el('allow').disabled=false},400);
+     }else if(/^[a-f0-9]{16}$/.test(details.snapshot)&&Number.isSafeInteger(details.expires)&&details.expires>Date.now()){
+       shot=details;el('tools').hidden=false;menu.value='click';
+       for(const o of menu.options)if(['key','write'].includes(o.value))o.disabled=!details.keyboard;
+       el('note').textContent='Selecting a target sends no input. Review it before allowing once.';
+       update();tick();
+     }
+   }
+   size();
+ };
+ pic.onerror=()=>{if(v===version)el('note').textContent='Preview unavailable. Request a fresh snapshot.'};
+ pic.src='data:image/jpeg;base64,'+data;
+ if(!review)setTimeout(()=>{if(v===version){clearPicture();el('timer').textContent='';el('note').textContent='Preview expired. Request a fresh snapshot.';size()}},60000);
+}
+el('propose').onclick=async e=>{
+ if(!shot||!e.isTrusted||el('propose').disabled||pending||Date.now()>=shot.expires)return;
+ const a=menu.value,args={snapshot:shot.snapshot};
+ let name='daybreak_pointer';
+ if(a==='key'){name='daybreak_key';args.action=el('key').value}
+ else if(a==='write'){name='daybreak_write';args.text=el('text').value}
+ else{
+   Object.assign(args,from);
+   if(a==='drag'){name='daybreak_drag';args.toX=to.x;args.toY=to.y}
+   else args.action=a;
+ }
+ clearPicture();el('timer').textContent='';el('note').textContent='Preparing review…';
+ try{
+   const result=await call('tools/call',{name,arguments:args});
+   if(result?.isError||!result?._meta?.daybreakReview?.preview){
+     finish(result?.content?.[0]?.text||'No review available. Nothing approved.');return;
+   }
+   shown=used=false;receive(result);
+ }catch{finish('Could not prepare a review. No input approved.')}
+};
 function finish(text){
+ clearPicture();
  used=true;ticket=null;choices.hidden=true;el('timer').textContent='';
  el('note').textContent="Ask Daybreak for the result in this chat.";
  el('out').textContent=text;size();
 }
 function tick(){
+ if(shot){
+   const left=Math.ceil((shot.expires-Date.now())/1000);
+   if(left<=0){clearPicture();el('timer').textContent='';el('note').textContent='Snapshot expired. Request a new one.';size();return}
+   el('timer').textContent=left+' s';return;
+ }
  if(!shown||used)return;
  const left=Math.ceil((expires-Date.now())/1000);
  if(left<=0){finish("Expired. No action requested from this card.");return}
@@ -70,10 +185,17 @@ function receive(result){
  ticket=item.ticket;expires=item.expires;shown=true;
  el('host').textContent=(item.trial?'Connection test · ':'Review · ')+item.host;
  el('request').textContent=item.review;
- if(item.trial)el('allow').textContent='Allow test';
+ el('allow').textContent=item.trial?'Allow test':'Allow once';
+ el('allow').disabled=!!item.preview;
+ el('out').textContent='';
+ if(item.preview){
+   el('note').textContent='Check the target. If the window has changed, request a new snapshot.';
+   showImage(item.preview.image,item.preview,true);
+ }
  choices.hidden=false;tick();size();
 }
 async function decide(event,choice){
+ if(choice==='allow'&&el('allow').disabled)return;
  if(!event.isTrusted||used||!shown||!ready||Date.now()>=expires)return;
  used=true;choices.hidden=true;el('timer').textContent='';
  const value=ticket;ticket=null;
@@ -83,11 +205,12 @@ async function decide(event,choice){
   finish(reply?.content?.find(t=>t.type==='text')?.text || "No result returned. Check before retrying.");
   const image=reply?.content?.find(t=>t.type==='image'&&t.mimeType==='image/jpeg');
   if(!reply?.isError && choice==='allow' && typeof image?.data==='string' && image.data.length<=327680 && /^[a-zA-Z0-9+/]+=*$/.test(image.data)){
-    const preview=el('view');
+    let details=null;
+    try{details=JSON.parse(el('out').textContent)}catch{}
+    el('host').textContent='Snapshot · '+el('host').textContent.split(' · ').pop();
+    el('request').textContent='';el('out').textContent=details?.summary||el('out').textContent;
     el('note').textContent='Ask for the Daybreak result within 60 seconds to inspect this snapshot.';
-    preview.onload=()=>{preview.hidden=false;size()};
-    preview.src='data:image/jpeg;base64,'+image.data;
-    setTimeout(()=>{preview.hidden=true;preview.removeAttribute('src');size()},60000);
+    showImage(image.data,details);
   }
  }catch{finish("Result unknown. Check before retrying.")}
 }
@@ -104,7 +227,7 @@ window.addEventListener('message',e=>{
  }else if(ready && m.method==='ui/notifications/tool-result')receive(m.params);
 });
 if(parent!==window){
- call("ui/initialize",{appInfo:{name:"Daybreak Review",version:"2.3.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(r=>{
+ call("ui/initialize",{appInfo:{name:"Daybreak Review",version:"2.4.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(r=>{
    if(!r?.protocolVersion)throw new Error();
    origin=origin||'*';ready=true;
    const pad=r.hostContext?.safeAreaInsets;

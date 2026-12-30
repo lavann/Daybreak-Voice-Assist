@@ -8,13 +8,13 @@ internal sealed record AppChoice(string Name, byte[] ShellId);
 internal sealed record SharedWindow(nint Handle,int Process,long Started,string App,string Caption);
 internal sealed record Target(string Id,string Label,bool Entry);
 internal sealed record Proposal(SharedWindow Window,Target Target,string Text,long Until);
-internal sealed record Reply(bool Ok,string Message,byte[]? Jpeg=null)
+internal sealed record Reply(bool Ok,string Message,byte[]? Jpeg=null,Surface? Surface=null)
 {
     internal static Reply Fail(string message)=>new(false,message);
     internal static Reply Done(string message)=>new(true,message);
     internal static Reply Data(object value)=>Done(JsonSerializer.Serialize(value));
 }
-internal sealed record Plan(string Review,Func<long,Reply> Apply);
+internal sealed record Plan(string Review,Func<long,Reply> Apply,long Until=long.MaxValue,object? Preview=null);
 
 internal interface IDesktop
 {
@@ -24,7 +24,8 @@ internal interface IDesktop
     bool Web(Uri address);
     SharedWindow? Browser();
     SharedWindow? Foreground();
-    Reply Capture(SharedWindow target,long deadline);
+    Reply Capture(SharedWindow target,long deadline,bool bindInput);
+    Reply Input(SharedWindow window,Surface image,Gesture action,long deadline);
     Reply Navigate(SharedWindow browser,string action);
     SharedWindow[] Windows();
     bool Same(SharedWindow window);
@@ -33,7 +34,7 @@ internal interface IDesktop
     Reply Apply(Proposal proposal);
 }
 
-internal sealed class Commands(IDesktop desktop, Func<long> now, IEnumerable<string>? extraApps=null)
+internal sealed partial class Commands(IDesktop desktop, Func<long> now, IEnumerable<string>? extraApps=null)
 {
     internal static readonly string[] Defaults=["Calculator","Notepad","Paint","Minecraft Launcher","Minecraft",
         "Minecraft for Windows","Microsoft Edge","Firefox","Google Chrome","Word","Excel","PowerPoint","Spotify","Photos"];
@@ -65,15 +66,18 @@ internal sealed class Commands(IDesktop desktop, Func<long> now, IEnumerable<str
 
     internal void Clear()
     {
+        _shot=null;
         _windows.Clear();
         _controls.Clear();
         _expires=0;
     }
 
-    internal Plan Prepare(string name,JsonElement args)
+    internal Plan Prepare(string name,JsonElement args,bool input=false)
     {
         if(now()>=_expires)Clear();
         if(!Available){ Clear();throw new ArgumentException("The active Windows desktop must be unlocked."); }
+        if(input && IsGesture(name))return PrepareGesture(name,args);
+        _shot=null;
         switch(name)
         {
             case "daybreak_check_approval":
@@ -96,9 +100,10 @@ internal sealed class Commands(IDesktop desktop, Func<long> now, IEnumerable<str
                 {
                     long deadline=Math.Min(until,_expires);
                     if(now()>=deadline || !Valid(target) || desktop.Foreground()!=target)return Reply.Fail("Window changed or expired.");
-                    var image=desktop.Capture(target,deadline);
-                    return now()<deadline && Valid(target) && desktop.Foreground()==target ?
-                        image : Reply.Fail("Window changed during capture. Image discarded.");
+                    var image=desktop.Capture(target,deadline,input);
+                    if(now()>=deadline || !Valid(target) || desktop.Foreground()!=target)
+                        return Reply.Fail("Window changed during capture. Image discarded.");
+                    return input ? BindImage(image,target) : image;
                 });
             case "daybreak_open_browser":
                 return new("Open the Google home page in the default Windows browser?",_=>Web(""));

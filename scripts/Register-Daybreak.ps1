@@ -1,10 +1,14 @@
 # Run from the extracted ZIP as the Windows user who runs the ChatGPT desktop app.
 [CmdletBinding()]
-param([switch]$Vision)
+param([switch]$Vision,[switch]$InputControl)
 $ErrorActionPreference='Stop'
 $exe=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'Daybreak.Mcp.exe')).Path
 $options=@('--mcp')
 if($Vision){$options+='--vision'}
+if($InputControl){
+    if(!$Vision){throw 'Input control requires -Vision.'}
+    $options+='--input'
+}
 $cli=Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if(!$cli){throw 'Use a Windows terminal where the Codex CLI is installed and codex.exe is on PATH. See SETUP.md.'}
 # Avoid replacing another integration or printing configuration for unrelated servers.
