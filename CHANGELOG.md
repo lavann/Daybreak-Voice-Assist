@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-30
+
+- Refine searches, repeat supported actions, open the last subject as an allowed app or clear the five-minute context.
+- Use optional Windows speech feedback and the new Codex `daybreak_command` tool. Local commands and separate adapter processes have separate context.
+
 ## 0.1.0 - 2026-12-30
 
 First public preview of Daybreak Voice Assist for Windows x64.

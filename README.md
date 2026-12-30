@@ -37,6 +37,7 @@ The local command box understands a limited vocabulary. For open-ended requests,
 | MCP tool | Input |
 | --- | --- |
 | `daybreak_status` | Check for the host app. While enabled, report the remaining time and allowed app names. |
+| `daybreak_command` | A short voice command or follow-up, for example “add recipes”, “search for that”, “open it” or “forget that”. |
 | `daybreak_open_app` | An exact allowed name, such as `Calculator`. |
 | `daybreak_open_browser` | No arguments. |
 | `daybreak_search_web` | A single-line `query`, up to 320 characters. |
@@ -50,7 +51,7 @@ The app checks the Windows Start catalogue. Calculator, Notepad, Paint and Minec
 - No inbound HTTP service, public tunnel, startup entry or separate Daybreak account. The app starts with the microphone off and the bridge paused.
 - A user at the PC can grant 15 minutes, one hour or four hours. The bridge accepts connections from a matching executable in the same Windows user session. It cannot distinguish separate Codex tasks, paired devices or other local clients running the same adapter. Only enable it on a trusted host.
 - The plugin exposes no arbitrary command line, user-selected URL, raw keystroke, screenshot, file-read or pointer-coordinate tool. Windows app launches use the selected catalogue entry. Visual work relies on the separately authorised Codex tools. Review the scope of those permissions before pairing.
-- Voice Assist does not retain an audio or transcript history. The last command and status can be visible in the window. Web searches share the query with Google. Codex has its own network, history and usage policies.
+- Follow-ups remember the last successful search, launch or navigation in memory for five minutes per adapter connection. Separate chats sharing one adapter may share context. “Forget that” clears it. Pause clears all contexts. Voice Assist stores no audio or transcript history. The last command and status can be visible in the window. Web searches share the query with Google. Codex has its own network, history and usage policies.
 - **Pause all** stops Daybreak microphone and MCP actions. Closing the app stops the local listener. Neither action disables Codex remote access, controls previously approved in another tool or work already handed off to another app. End that task and revoke access separately.
 
 ## Build and test

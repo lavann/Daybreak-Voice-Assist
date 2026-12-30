@@ -95,6 +95,8 @@
        <TextBlock Name="ListenTitle" Text="Click to speak" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="19"/>
        <CheckBox Name="HandsFree" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,9,0,14"
                  Content="Hands-free · say “Daybreak” first" ToolTip="Listen for up to 15 minutes. Say Daybreak, stop listening to end."/>
+       <CheckBox Name="SpeakBack" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,0,0,12"
+                 Content="Speak local replies" ToolTip="Uses Windows text-to-speech. Never reads remote commands aloud."/>
        <DockPanel>
         <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="RunClick" Content="Run" Margin="8,0,0,0" AutomationProperties.Name="Run local command"/>
         <Border Background="#101916" CornerRadius="9" Padding="10,5" BorderThickness="1" BorderBrush="#486258">
@@ -111,6 +113,7 @@
         <Button Style="{StaticResource Sample}" Content="Open Minecraft" Click="Example"/>
         <Button Style="{StaticResource Sample}" Content="Scroll down" Click="Example"/>
         <Button Style="{StaticResource Sample}" Content="Go back" Click="Example"/>
+        <Button Style="{StaticResource Sample}" Content="Add recipes" Click="Example"/>
        </WrapPanel>
        <Border CornerRadius="9" Padding="12,10" Background="#13201B">
         <StackPanel>

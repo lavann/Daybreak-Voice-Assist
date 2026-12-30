@@ -6,12 +6,14 @@ namespace Daybreak.Voice;
 
 internal sealed class McpServer(Func<Call,Task<Reply>> invoke)
 {
-    internal const string Version="0.1.0";
+    internal const string Version="0.2.0";
     private bool _initialized;
+    private Guid _channel=Guid.NewGuid();
     private sealed record Tool(string Name,string Description,string Action,string? Field=null,string[]? Choices=null);
     private static readonly Tool[] Tools=
     [
         new("daybreak_status","Check whether the local PC app is running and enabled. Shows available app names only while enabled.","status"),
+        new("daybreak_command","One explicit spoken command or follow-up. Try add recipes, search for that, repeat that or forget that. Only use words supplied by the user.","say","command"),
         new("daybreak_open_browser","Open the Google home page in the Windows default browser.","web"),
         new("daybreak_open_app","Launch one locally enabled Windows app by exact display name. Minecraft means Minecraft Launcher when present. No arguments.","app","name"),
         new("daybreak_search_web","Submit a plain search phrase to Google using the default browser. This can open a new tab.","search","query"),
@@ -68,6 +70,7 @@ internal sealed class McpServer(Func<Call,Task<Reply>> invoke)
                 string? version=Text(args,"protocolVersion");
                 if(version==null)return Error(-32602,"Expected protocolVersion.");
                 _initialized=true;
+                _channel=Guid.NewGuid();
                 return Success(new {
                     protocolVersion=version is "2024-11-05" or "2025-03-26" or "2025-06-18" ? version : "2025-11-25",
                     capabilities=new {tools=new {listChanged=false}},
@@ -80,7 +83,7 @@ internal sealed class McpServer(Func<Call,Task<Reply>> invoke)
             if(method!="tools/call")return Error(-32601,"Unknown method.");
             var call=ParseTool(args);
             if(call==null)return Error(-32602,"Unknown tool or invalid arguments.");
-            var reply=await invoke(call);
+            var reply=await invoke(call with {Channel=_channel});
             return Success(new {content=new[]{new {type="text",text=reply.Message}},isError=!reply.Ok});
         }
         catch(JsonException){return Error(-32700,"Invalid JSON.");}

@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Daybreak.Voice;
 
-internal sealed record Call(string Action, string Value = "");
+internal sealed record Call(string Action, string Value = "", Guid Channel = default);
 internal sealed record Reply(bool Ok, string Message)
 {
     internal static Reply Fail(string message) => new(false, message);
@@ -32,6 +32,11 @@ internal static class Language
         string lower = text.ToLowerInvariant();
         if (lower is "stop listening" or "stop" or "pause" or "pause control") return new("pause");
         if (lower is "status" or "are you online") return new("status");
+        if (lower is "forget that" or "clear context") return new("forget");
+        if (lower is "do that again" or "repeat that" or "again") return new("repeat");
+        if (lower is "open it" or "launch it") return new("open-last");
+        if (lower is "search for that" or "search for it") return new("search-last");
+        if (lower.StartsWith("add ",StringComparison.Ordinal)) return new("refine", text[4..]);
         if (lower is "scroll up" or "scroll down" or "go back" or "go forward")
             return new("browser", lower[(lower.LastIndexOf(' ') + 1)..]);
         foreach (string prefix in new[] {"search the web for ", "search for ", "look up ", "search "})
@@ -72,7 +77,7 @@ internal interface IDesktop
 
 // Authority lives in the visible desktop window. Neither a model nor a
 // transcript can enrol applications, start listening or grant itself access.
-internal sealed class Controls(IDesktop desktop, Func<long> now)
+internal sealed partial class Controls(IDesktop desktop, Func<long> now)
 {
     private long _expiry;
     private readonly Dictionary<string, AppChoice> _apps = new(StringComparer.OrdinalIgnoreCase);
@@ -82,9 +87,14 @@ internal sealed class Controls(IDesktop desktop, Func<long> now)
     internal void Enable(int minutes)
     {
         if (minutes is not (15 or 60 or 240) || !desktop.Unlocked) return;
+        Pause();
         _expiry = now() + 60000L * minutes;
     }
-    internal void Pause() => _expiry = 0;
+    internal void Pause()
+    {
+        _expiry=0;
+        _history.Clear();
+    }
     internal void Share(AppChoice app) => _apps[Language.AppName(app.Name)] = app;
     internal void Remove(string name) => _apps.Remove(name);
     internal void Defaults(IReadOnlyList<AppChoice> available)
@@ -99,12 +109,35 @@ internal sealed class Controls(IDesktop desktop, Func<long> now)
 
     internal Reply Run(Call call, bool fromCodex)
     {
+        Prune();
         if (!desktop.Unlocked) { Pause(); return Reply.Fail("This Windows session is unavailable. Resume locally."); }
+        var channel=fromCodex ? call.Channel : Guid.Empty;
+        if (call.Action=="say")
+        {
+            if (Language.Parse(call.Value) is not { } parsed)
+                return Reply.Fail("I didn't recognise that command. Try open browser or search for a topic.");
+            call=parsed;
+        }
         if (call.Action == "status" && call.Value == "")
             return Reply.Done(Active ? $"Voice Assist is online. Codex control has {Minutes} minutes left. Apps: {string.Join(", ",Names)}." :
                 "Voice Assist is online. Codex control is paused. Enable it on the Windows PC.");
         if (fromCodex && !Active) return Reply.Fail("Codex control is paused. Enable it on the PC.");
         if (call.Action == "pause" && call.Value == "") { Pause(); return Reply.Done("Daybreak control paused."); }
+        if (call.Action=="forget") { _history.Remove((fromCodex,channel)); return Reply.Done("Conversation context cleared."); }
+        if (call.Action is "repeat" or "open-last" or "search-last" or "refine")
+        {
+            if (Resolve(call,fromCodex,channel) is not { } resolved)
+                return Reply.Fail("Please name the app or search topic. Context lasts five minutes.");
+            call=resolved;
+        }
+        var reply=Execute(call);
+        if (reply.Ok && call.Action is "app" or "web" or "search" or "browser")
+            Remember(call,fromCodex,channel);
+        return reply;
+    }
+
+    private Reply Execute(Call call)
+    {
         if (call.Action == "web" && call.Value == "")
             return desktop.Web(Language.Web("")) ? Reply.Done("Sent the home page to your default browser.") : Reply.Fail("Windows could not open the browser.");
         if (!Language.Allowed(call.Value)) return Reply.Fail("Use a short, single-line command.");

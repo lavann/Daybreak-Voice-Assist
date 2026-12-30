@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource _closed=new();
     private readonly DispatcherTimer _timer=new(){ Interval=TimeSpan.FromSeconds(1) };
     private SpeechRecognitionEngine? _listener;
+    private System.Speech.Synthesis.SpeechSynthesizer? _speech;
     private long _listenUntil;
     private bool _ready, _bridgeUp, _hotkey;
     private const int Panic=0x4456;
@@ -118,6 +119,7 @@ public partial class MainWindow : Window
     private void Tick()
     {
         if (_closed.IsCancellationRequested) return;
+        _control.Prune();
         if (_listener!=null && Environment.TickCount64>=_listenUntil) StopMic();
         if ((_listener!=null || _control.Active) && !new WindowsDesktop().Unlocked)
         { Pause();return; }
@@ -130,7 +132,7 @@ public partial class MainWindow : Window
 
     private void EnableClick(object sender,RoutedEventArgs e)
     {
-        if (_control.Active) _control.Pause();
+        if (_control.Active) Pause();
         else if (_bridgeUp && Duration.SelectedItem is ComboBoxItem { Tag:string value } && int.TryParse(value,out int minutes))
             _control.Enable(minutes);
         Tick();
@@ -143,7 +145,7 @@ public partial class MainWindow : Window
         bool wake=HandsFree.IsChecked==true;
         try
         {
-            var engine=VoiceInput.Create(_control.Names,wake);
+            var engine=VoiceInput.Create(_control.Names,wake,_control.LocalContext);
             _listener=engine;
             engine.SpeechRecognized+=(_,eventArgs)=>
             {
@@ -218,14 +220,27 @@ public partial class MainWindow : Window
     private Reply Run(Call call,bool remote)
     {
         var reply=_control.Run(call,remote);
-        if(call.Action=="pause" && reply.Ok) Pause();
+        if(reply.Ok && (call.Action=="pause" || call.Action=="say" &&
+            Daybreak.Voice.Language.Parse(call.Value)?.Action=="pause")) Pause();
         if(!remote || call.Action!="status") Inform((remote?"CODEX":"LOCAL")+(reply.Ok?"":" · DECLINED"),reply.Message);
+        if (!remote && SpeakBack.IsChecked==true && call.Action!="pause")
+        {
+            try
+            {
+                _speech??=new();
+                _speech.SpeakAsyncCancelAll();
+                _speech.SpeakAsync(reply.Message);
+            }
+            catch (Exception ex) when(ex is not OutOfMemoryException) { SpeakBack.IsChecked=false; }
+        }
         return reply;
     }
     private void Inform(string label,string message){ResultLabel.Text=label;Result.Text=message;}
     private void PauseClick(object sender,RoutedEventArgs e)=>Pause();
     private void Pause()
     {
+        Input.Clear();
+        _speech?.SpeakAsyncCancelAll();
         _control.Pause(); StopMic();Tick();
         Inform("PAUSED","Local microphone and Daybreak’s Codex controls are off.");
     }
@@ -246,6 +261,8 @@ public partial class MainWindow : Window
         _control.Pause();
         _timer.Stop();
         _closed.Cancel();
+        _speech?.Dispose();
+        _speech=null;
         StopMic();
         if (_source!=null)
         {

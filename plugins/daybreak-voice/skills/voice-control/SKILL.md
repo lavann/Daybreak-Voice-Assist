@@ -5,6 +5,8 @@ description: Use when the user asks Daybreak to control this Windows PC by voice
 
 # Daybreak Voice Assist
 
+For follow-ups use `daybreak_command` with a single short command, such as “add recipes” after “search for Minecraft”. If the context is unclear or another conversation may have used this connection, ask which topic the speaker meant. Context expires after five minutes.
+
 Carry out the speaker's request on the connected Windows host. Keep spoken replies short. Use the most recent explicit instruction and the current task for references such as “that tab”. Ask when a target is ambiguous.
 
 1. Call `daybreak_status` first. If the PC app is unavailable, ask the user to open Daybreak Voice Assist. If it is paused, explain that **Enable** on the PC starts a limited session. Never grant yourself access, use another mechanism to bypass a denial, or change the allowed apps.

@@ -78,7 +78,7 @@ internal static class Program
         Check(Rpc("initialize",new{protocolVersion="2025-06-18"}).Contains("2025-06-18"),"negotiation");
         Check(server.ProcessLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").Result==null,"notification");
         using var listing=JsonDocument.Parse(Rpc("tools/list",new{}));
-        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==6,"advertised tools");
+        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==7,"advertised tools");
         Check(Rpc("tools/call",new{name="daybreak_open_browser",arguments=new {url="bad"}}).Contains("-32602"),"strict schema");
         Check(Rpc("tools/call",new{name="daybreak_browser_control",arguments=new {action="enter"}}).Contains("-32602"),"no arbitrary key");
         Check(Rpc("tools/call",new{name="daybreak_open_app",arguments=new {name="Calculator",arguments="unexpected"}}).Contains("-32602"),"no command line");
@@ -88,6 +88,7 @@ internal static class Program
             Rpc("tools/call",new{name="daybreak_open_browser"}).Contains("\"isError\":true"),"pause stops actions");
         Check(Rpc("invalid",new{}).Contains("-32601") && server.ProcessLine("{").Result!.Contains("-32700"),"protocol errors");
         Check(new Controls(pc,()=>0).Names.Count()==0,"no sharing across launches");
+        ConversationChecks();
         if(args.Contains("--speech")) Speech();
         if(args.Contains("--catalogue"))
         {
@@ -97,10 +98,29 @@ internal static class Program
         }
         Console.WriteLine($"PASS {_checks} checks");
     }
+    private static void ConversationChecks()
+    {
+        var pc=new Fake();
+        long clock=0;
+        var gate=new Controls(pc,()=>clock);
+        gate.Defaults([new("Minecraft Launcher",[2])]);
+        gate.Enable(15);
+        var a=Guid.NewGuid();var b=Guid.NewGuid();
+        Reply Say(string text,Guid id)=>gate.Run(new("say",text,id),true);
+        Check(Say("search for Minecraft",a).Ok && Say("open it",a).Ok && pc.LastApp!=null,"context action");
+        Check(!Say("repeat that",b).Ok && !gate.Run(new("repeat"),false).Ok,"isolate contexts");
+        Check(Say("add recipes",a).Ok && pc.LastUrl!.Query=="?q=Minecraft%20recipes","refine");
+        Check(!Say("open nonexistent",a).Ok && Say("repeat that",a).Ok && pc.LastUrl!.Query.EndsWith("recipes"),"failed request keeps context");
+        Check(Say("forget that",a).Ok && !Say("repeat that",a).Ok,"forget");
+        Say("open browser",a);clock=300000;
+        Check(!Say("repeat that",a).Ok,"idle expiry");
+        Say("search for Minecraft",a);gate.Pause();gate.Enable(15);
+        Check(!Say("open it",a).Ok,"revoke context");
+    }
     private static void Speech()
     {
         Console.WriteLine("Windows recogniser: "+VoiceInput.English()?.Culture.Name);
-        foreach(string phrase in new[]{"open browser","search for Minecraft","open Minecraft","Daybreak scroll down"})
+        foreach(string phrase in new[]{"open browser","search for Minecraft","open Minecraft","Daybreak scroll down","Daybreak repeat that","Daybreak open browser"})
         {
             using var wav=new MemoryStream();
             using(var synth=new SpeechSynthesizer())
