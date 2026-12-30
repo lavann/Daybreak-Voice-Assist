@@ -8,8 +8,10 @@ import json
 import os
 import pathlib
 import queue
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -21,6 +23,8 @@ jobs = queue.Queue()
 answers = queue.Queue()
 paths = set()
 polled = threading.Event()
+interrupt = threading.Event()
+interrupted = threading.Event()
 
 
 class LocalMock(BaseHTTPRequestHandler):
@@ -41,6 +45,11 @@ class LocalMock(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         paths.add(path)
         if path.endswith("/poll"):
+            if interrupt.is_set():
+                interrupt.clear()
+                interrupted.set()
+                self.send(503, {"error": "simulated temporary outage"})
+                return
             polled.set()
             try:
                 job = jobs.get(timeout=0.3)
@@ -142,31 +151,54 @@ env = {
         "PROGRAMFILES(X86)",
         "USERPROFILE",
         "PATH",
+        "PATHEXT",
         "APPDATA",
         "WINDIR",
         "PROGRAMDATA",
         "COMSPEC",
     )
 }
-env.update(
-    CONTROL_PLANE_API_KEY="fixture-only",
-    CONTROL_PLANE_TUNNEL_ID=tunnel,
-    NO_PROXY="127.0.0.1,localhost",
+# Exercise the launcher with isolated paths and a simulated key. Restrict
+# all control plane traffic to the fixture, including after a restart.
+context = tempfile.TemporaryDirectory(prefix="VA probe ", dir=here)
+folder = pathlib.Path(context.name)
+for name in ("Daybreak.Mcp.exe", "tunnel-client.exe"):
+    shutil.copyfile(here / name, folder / name)
+script = (here / "Start-Daybreak.ps1").read_text(encoding="utf-8")
+for special in ("Startup", "LocalApplicationData"):
+    token = f"([Environment]::GetFolderPath('{special}'))"
+    assert script.count(token) == 1
+    script = script.replace(token, "$PSScriptRoot")
+assert script.count("https://api.openai.com") == 1
+script = script.replace("https://api.openai.com", f"http://127.0.0.1:{s.server_port}")
+script = script.replace(
+    "while(!$process.WaitForExit(400))",
+    "while(!(Test-Path -LiteralPath ./stop.fixture) -and !$process.WaitForExit(400))",
 )
+assert "https://" not in script.split("foreach($arg in 'run'")[1]
+assert "stop.fixture" in script
+(folder / "Fixture.ps1").write_text(script, encoding="utf-8")
+pwsh = [shutil.which("pwsh"), "-NoProfile", "-NonInteractive", "-Command"]
+env["NO_PROXY"] = "127.0.0.1,localhost"
+
+
+def launcher(command):
+    return subprocess.run(
+        [*pwsh, "$ErrorActionPreference='Stop';" + command],
+        cwd=folder,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    ).stdout
+
+
+key = "fixture-only"
+start = f"function Read-Host {{ConvertTo-SecureString '{key}' -AsPlainText -Force}}; ./Fixture.ps1 -TunnelId {tunnel} -Label Study -SaveProfile"
 process = subprocess.Popen(
-    [
-        str(client),
-        "run",
-        "--control-plane.base-url",
-        f"http://127.0.0.1:{s.server_port}",
-        "--health.listen-addr",
-        "127.0.0.1:0",
-        "--mcp.command",
-        "./Daybreak.Mcp.exe --chatgpt-probe --label Study",
-        "--mcp.stdio-send-initialized-notification",
-        "--mcp.stdio-failure-policy=exit",
-        "--admin-ui.enabled=false",
-    ],
+    [*pwsh, start],
+    cwd=folder,
     stdin=subprocess.DEVNULL,
     stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT,
@@ -204,7 +236,7 @@ try:
         return rpc(
             "initialize",
             {
-                "clientInfo": {"name": "daybreak-test", "version": "2.1.0"},
+                "clientInfo": {"name": "daybreak-test", "version": "2.2.0"},
                 "protocolVersion": "2025-11-25",
                 "capabilities": {},
             },
@@ -242,20 +274,79 @@ try:
         print(choice, call("daybreak_result")["content"][0]["text"])
 
     review("deny")
+    assert status("fixture-a")["testDeclineSeen"]
+    interrupt.set()
+    assert interrupted.wait(5)
     review("allow")
+    assert status("fixture-a")["reviewTestPassed"]
+    print("PASS recovered from a simulated 503 without manual reconnect")
+    profile = folder / "Harten" / "VoiceAssist" / "host.json"
+    assert key not in profile.read_text()
+    diagnostics = json.loads(launcher("./Fixture.ps1 -Status | ConvertTo-Json"))
+    assert (
+        diagnostics["HostLabel"] == "Study" and diagnostics["Mode"] == "--chatgpt-probe"
+    ), diagnostics
+    assert "Client ready" in diagnostics["Connection"], diagnostics
+    print("PASS protected profile and local readiness")
     init()
     assert (
         status("fixture-a")["reviewTestPassed"]
         and not status("fixture-new")["reviewTestPassed"]
     )
     print("PASS tunnel-client with local mock, no live endpoint or key")
+    stop = folder / "stop.fixture"
+    stop.touch()
+    assert process.wait(10) == 0
+    stop.unlink()
+    polled.clear()
+    process = subprocess.Popen(
+        [*pwsh, "./Fixture.ps1 -Resume"],
+        cwd=folder,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf8",
+        errors="replace",
+        env=env,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    threading.Thread(target=read, daemon=True).start()
+    assert polled.wait(8)
+    init()
+    restored = status("fixture-a")
+    assert restored["mode"] == "probe" and not restored["reviewTestPassed"]
+    print("PASS saved profile reconnects without restoring approvals")
 except (AssertionError, RuntimeError, KeyError) as ex:
     print("error", type(ex).__name__, str(ex)[:250], sorted(paths)[:6])
     print("logs", "".join(logs[-3:])[:1500])
     sys.exit(1)
 finally:
-    if process.poll() is None:
-        process.terminate()
-    process.wait(5)
+    (folder / "stop.fixture").touch()
+    process.wait(10)
     s.shutdown()
     s.server_close()
+
+# This is a disposable directory, never the Windows Startup folder.
+try:
+    out = launcher(
+        "./Fixture.ps1 -EnableStartup; ./Fixture.ps1 -Status | ConvertTo-Json"
+    )
+    links = list(folder.glob("*.lnk"))
+    assert len(links) == 1 and "ProbeAtSignIn" in out
+    args = launcher(
+        "$s=New-Object -ComObject WScript.Shell; $s.CreateShortcut((Get-ChildItem *.lnk).FullName).Arguments"
+    )
+    assert "-Resume" in args and "-Actions" not in args and key not in args
+    launcher("./Fixture.ps1 -DisableStartup")
+    assert not links[0].exists()
+    # Check that the saved secret can be decrypted by this user without
+    # printing it. Exit before any second loopback poll.
+    test = launcher(
+        "$data=Get-Content -Raw ./Harten/VoiceAssist/host.json | ConvertFrom-Json; (ConvertTo-SecureString $data.protectedKey).Length"
+    )
+    assert int(test) == len(key)
+    launcher("./Fixture.ps1 -Forget")
+    assert not profile.exists()
+    print("PASS probe-only startup shortcut and removal in temporary folder")
+finally:
+    context.cleanup()

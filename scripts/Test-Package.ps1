@@ -19,7 +19,7 @@ $expected=(Get-FileHash "$dir/$name.exe").Hash
 $exe="$fixture/Daybreak.Mcp.exe"
 if((Get-FileHash $exe).Hash -ne $expected){throw 'Bundle and EXE mismatch'}
 if((Get-Item $exe).VersionInfo.FileVersion -ne ($version.TrimStart('v')+'.0')){throw 'Wrong EXE version'}
-if(Compare-Object @('Daybreak.Mcp.exe','Register-Daybreak.ps1','Start-Daybreak.ps1','SETUP.md','LICENSE','NOTICE.md') (Get-ChildItem -LiteralPath $fixture -Force).Name){throw 'Wrong bundle contents'}
+if(Compare-Object @('Daybreak.Mcp.exe','Register-Daybreak.ps1','Start-Daybreak.ps1','SETUP.md','TABLET-CHECK.md','LICENSE','NOTICE.md') (Get-ChildItem -LiteralPath $fixture -Force).Name){throw 'Wrong bundle contents'}
 & "$fixture/Start-Daybreak.ps1" -Check
 $setup=[Diagnostics.ProcessStartInfo]::new($exe,'--mcp')
 $setup.UseShellExecute=$false

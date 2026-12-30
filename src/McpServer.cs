@@ -6,7 +6,7 @@ namespace Daybreak.Voice;
 // protocol for review cards on a shared stdio transport.
 internal sealed partial class McpServer(Commands actions, Func<long> now)
 {
-    internal const string Version="2.1.0";
+    internal const string Version="2.2.0";
     private CloudSession? _cloud;
     internal static McpServer ChatGpt(Func<Commands> factory, Func<long> clock, bool enabled, string label)
     {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 - 2026-12-30
+
+- Check the Windows host with `-Status` and see the next step in ChatGPT with `daybreak_status`. The included [tablet check](https://github.com/lavann/Daybreak-Voice-Assist/blob/v2.2.0/TABLET-CHECK.md) tests web, Android text and Voice separately. Android Voice availability is still unverified.
+- Optionally protect a saved connection with Windows user encryption. Resume it manually or start a visible probe at sign-in. Control always requires a separate choice.
+- Recover from temporary network interruptions and restart a lost MCP process. A replacement process starts without previous approvals. Remove saved access and the startup shortcut with `-Forget` and revoke the runtime key separately.
+
 ## 2.1.0 - 2026-12-30
 
 Daybreak can now connect one Windows PC to a private ChatGPT plugin through OpenAI Secure MCP Tunnel. You can start a fresh supported conversation without pairing the tablet to Codex.

@@ -94,7 +94,7 @@ window.addEventListener('message',e=>{
  }else if(ready && m.method==='ui/notifications/tool-result')receive(m.params);
 });
 if(parent!==window){
- call("ui/initialize",{appInfo:{name:"Daybreak Review",version:"2.1.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(r=>{
+ call("ui/initialize",{appInfo:{name:"Daybreak Review",version:"2.2.0"},appCapabilities:{},protocolVersion:"2026-01-26"}).then(r=>{
    if(!r?.protocolVersion)throw new Error();
    origin=origin||'*';ready=true;
    const pad=r.hostContext?.safeAreaInsets;

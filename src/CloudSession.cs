@@ -31,6 +31,7 @@ internal sealed partial class McpServer
             internal Reply? Last;
             internal long Used;
             internal bool Tested;
+            internal bool DeclinedTest;
         }
 
         private readonly Dictionary<string,Chat> _sessions=new(StringComparer.Ordinal);
@@ -128,9 +129,23 @@ internal sealed partial class McpServer
             string? key=Text(meta,"openai/session");
             bool scoped=Commands.Plain(key,256);
             if(name==Status && Valid(Tools[0],values))
-                return Respond(Reply.Data(new{host=label,version=Version,online=true,desktopAvailable=create().Available,
-                    mode=control?"control":"probe",sessionAvailable=scoped,
-                    reviewTestPassed=scoped && _sessions.TryGetValue(key!,out var present) && present.Tested}));
+            {
+                bool available=create().Available;
+                if(!available)_sessions.Clear();
+                var present=scoped?_sessions.GetValueOrDefault(key!):null;
+                bool tested=present?.Tested==true;
+                bool declined=present?.DeclinedTest==true;
+                string next=!scoped?"Client supplied no session. Check the private plugin on ChatGPT web.":
+                    !available?"Unlock the PC locally before testing.":
+                    present?.Pending!=null?"A card is waiting in this chat. If it is missing, try ChatGPT web.":
+                    !declined && !tested?"Ask for the harmless approval check and tap Decline.":
+                    !tested?"Repeat the harmless approval check and tap Allow test.":
+                    !declined?"Approval worked. Test Decline too, then repeat Allow test.":
+                    control?"Ready for individually reviewed requests.":"Both taps worked. Probe mode has no desktop actions.";
+                return Respond(Reply.Data(new{host=label,version=Version,online=true,desktopAvailable=available,
+                    mode=control?"control":"probe",sessionAvailable=scoped,reviewTestPassed=tested,
+                    testDeclineSeen=declined,waitingForTap=present?.Pending!=null,nextStep=next}));
+            }
             if(!scoped)return Fail("This client did not supply a ChatGPT conversation ID. Only status is available.");
             if(!control && name is not (Test or Receipt or Decide))return Fail("Probe mode has no desktop actions.");
             if(!_sessions.TryGetValue(key!,out var chat))
@@ -158,8 +173,12 @@ internal sealed partial class McpServer
                 if(card==null || choice is not ("allow" or "deny") || Text(values,"ticket")!=card.Token ||
                     values.EnumerateObject().Count()!=2)return Fail("No matching pending request in this chat.");
                 chat.Pending=null; // Single use, including failed calls.
-                if(choice=="deny")return Respond(chat.Last=Reply.Done("Declined. No action taken."));
                 if(clock()>=card.Deadline)return Respond(chat.Last=Reply.Fail("Expired. Nothing ran."));
+                if(choice=="deny")
+                {
+                    if(card.Trial)chat.DeclinedTest=true;
+                    return Respond(chat.Last=Reply.Done("Declined. No action taken."));
+                }
                 if(!card.Trial && (!control || !chat.Tested))return Fail("The approval check is required.");
                 try
                 {

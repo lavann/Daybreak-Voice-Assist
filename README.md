@@ -2,9 +2,13 @@
 
 Ask ChatGPT to open Minecraft, search in your default browser or move a window on your Windows PC. Check the exact request on a Daybreak card and tap **Allow once** or **Decline**.
 
-**[Get the Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.1.0) · [Set up another PC](SETUP.md) · [Tests and limits](docs/verification.md)**
+**[Get the Windows ZIP](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.2.0) · [Set up another PC](SETUP.md) · [Tests and limits](docs/verification.md)**
 
-## What changed in 2.1
+## What changed in 2.2
+
+**[Tablet check](TABLET-CHECK.md)** walks through four clients separately. `daybreak_status` reports whether a session exists, a card is waiting, a test was declined or a test approval arrived. On Windows, `./Start-Daybreak.ps1 -Status` checks local readiness without printing the key. The [setup guide](SETUP.md) covers optional protected credentials, sign-in in probe mode and manual control.
+
+## Private ChatGPT connection
 
 The new private connection uses an [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). The Windows PC connects outbound. A private ChatGPT plugin can reach Daybreak in a new conversation without pairing devices or installing Codex on the PC. You need access to both Platform Tunnels and custom ChatGPT plugins. Signing in alone does not make the PC available.
 
@@ -15,7 +19,7 @@ The new private connection uses an [OpenAI Secure MCP Tunnel](https://developers
 3. In a fresh chat, ask **“Use Daybreak Study to check the PC and show the approval test.”** Check the host, decline once and allow a second test. Neither changes Windows.
 4. Once your client passes, restart the launcher with `-Actions` and refresh the plugin's tools. Test the new chat, then ask **“Open Calculator.”** Every action needs its own tap. Ask for the Daybreak result to confirm dispatch.
 
-Keep only one client running per tunnel. Stop it with **Ctrl+C**. Daybreak runs in the current Windows user session with no inbound desktop endpoint, background service or separate microphone. The optional local Codex registration from 2.0 remains available.
+Keep only one client running per tunnel. Stop it with **Ctrl+C**. Daybreak runs in the current Windows user session with no inbound desktop endpoint, background Windows service or separate microphone. The optional local Codex registration from 2.0 remains available.
 
 ## Tools
 
@@ -47,7 +51,7 @@ Use Windows x64, PowerShell 7.3+ and .NET SDK 10. The [verification guide](docs/
 
 ```powershell
 ./scripts/Build.ps1
-./scripts/Test-Package.ps1 -Directory artifacts/v2.1.0
+./scripts/Test-Package.ps1 -Directory artifacts/v2.2.0
 ```
 
 The [v1 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v1.0.0) retains the original standalone voice application.

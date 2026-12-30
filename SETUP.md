@@ -10,17 +10,17 @@ Set up the **Windows PC you want to control** once, then start the host whenever
 
 Use a normal, non-elevated account on Windows 11 x64 with [PowerShell 7.3+](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows) and the [.NET 10 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/10.0). Use a private folder only you can write to. Keep the PC awake and signed in while using it. Never disable your screen lock for this.
 
-Download the **Windows ZIP** and **SHA256SUMS.txt** from the [same 2.1.0 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.1.0) into Downloads. The EXE alone lacks the launcher. The build is unsigned. Comparing hashes checks the download against the release.
+Download the **Windows ZIP** and **SHA256SUMS.txt** from the [same 2.2.0 release](https://github.com/lavann/Daybreak-Voice-Assist/releases/tag/v2.2.0) into Downloads. The EXE alone lacks the launcher. The build is unsigned. Comparing hashes checks the download against the release.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 $downloads = Join-Path $env:USERPROFILE 'Downloads'
-$archive = 'Daybreak-MCP-v2.1.0-win-x64.zip'
+$archive = 'Daybreak-MCP-v2.2.0-win-x64.zip'
 $zip = Join-Path $downloads $archive
 $sums = Get-Content -LiteralPath (Join-Path $downloads 'SHA256SUMS.txt')
 $sum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
 if ($sums -notcontains "$sum  $archive") { throw 'ZIP checksum mismatch' }
-$target = Join-Path $env:LOCALAPPDATA 'Harten\Daybreak-MCP\2.1.0'
+$target = Join-Path $env:LOCALAPPDATA 'Harten\Daybreak-MCP\2.2.0'
 if (Test-Path -LiteralPath $target) { throw 'Destination already exists' }
 Expand-Archive -LiteralPath $zip -DestinationPath $target
 Set-Location -LiteralPath $target
@@ -33,7 +33,7 @@ Set-Location -LiteralPath $target
 ## 2. Assign one private tunnel to this PC
 
 1. In [Platform Tunnels](https://platform.openai.com/settings/organization/tunnels) create an MCP tunnel for this PC. Give it a recognisable name such as **Study**. Use your own single-user Platform organisation and associate only the intended private ChatGPT workspace. Check **every** association. Copy the `tunnel_…` ID. Creating a tunnel needs Tunnels Read and Manage. Selecting and using it needs Read and Use. See [OpenAI's tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels).
-2. Create a dedicated [runtime key](https://platform.openai.com/settings/organization/api-keys) restricted to Tunnels Read and Use. Enter it only at the masked prompt on this Windows PC. Keep it out of chats, shell commands and plugin settings. The launcher passes it in the child process environment and does not save it.
+2. Create a dedicated [runtime key](https://platform.openai.com/settings/organization/api-keys) restricted to Tunnels Read and Use. Enter it only at the masked prompt on this Windows PC. Keep it out of chats, shell commands and plugin settings. The launcher uses the child process environment. By default it never saves the key.
 3. **Only you should be able to use this tunnel**, including via API keys and other clients. Daybreak accepts decisions from the connected host. A client with raw MCP access can read a ticket and send a decision directly. The review card protects against ordinary model calls in a compatible host. It cannot establish the identity of a person using an arbitrary client. Do not use a shared organisation, publish the plugin or expose the process through a public URL.
 
 ## 3. Connect in test mode
@@ -48,7 +48,28 @@ Leave the console open. The client connects outbound to OpenAI and starts Daybre
 
 On **ChatGPT web** in the intended account, open **Plugins → + → Add custom MCP server**. Name it **Daybreak Study**, select **Tunnel**, then select the tunnel or enter its ID. Daybreak has no extra server login. Choose no additional authentication only inside your restricted tunnel. Review the warning and tools and choose **Create as a plugin**. Keep the plugin private. Follow [OpenAI's connection guide](https://developers.openai.com/plugins/deploy/connect-chatgpt) if the controls differ. If only a public endpoint or workspace-wide sharing is available, stop.
 
+### Optional saved profile and sign-in
+
+The default command prompts for the key each time. To save a profile instead, stop the launcher with **Ctrl+C**, then run the first command below. It saves your label and tunnel ID plus the runtime key protected by Windows DPAPI under your account in `%LOCALAPPDATA%\Harten\VoiceAssist`. Programs running as you can also decrypt it. Use this only on your own trusted PC. The profile cannot grant standing action permission.
+
+```powershell
+./Start-Daybreak.ps1 -TunnelId 'tunnel_REPLACE_ME' -Label Study -SaveProfile
+```
+
+From the extracted folder in another PowerShell window you can check the host and opt in to sign-in startup.
+
+```powershell
+./Start-Daybreak.ps1 -Status
+./Start-Daybreak.ps1 -EnableStartup
+```
+
+Startup creates a visible, per-user **probe only** shortcut. To reverse it, run `./Start-Daybreak.ps1 -DisableStartup`. Before moving to a newer release, disable the shortcut, close the old host and re-enable from the new extracted directory. Use `./Start-Daybreak.ps1 -Resume` to start manually with the saved profile. Only one VA launcher runs at a time.
+
+A ready local client confirms its own health. Confirm the full path in ChatGPT with `daybreak_status`. The client retries transient network failures and restarts a lost MCP process. If the launcher itself exits, check credentials and network access before restarting. State is lost when the server process restarts. Never retry a desktop action just because its reply was lost.
+
 ## 4. Try a new conversation
+
+Use the included [Android check sheet](TABLET-CHECK.md) to record results for web, text and Voice separately.
 
 Start on web. Select Daybreak Study from the tools menu if necessary. Then repeat in a **new chat** in the Android app on the same account and workspace, switching to Voice if the plugin is available there.
 
@@ -70,17 +91,19 @@ Only after the test succeeds on the intended client, press **Ctrl+C** on the Win
 ./Start-Daybreak.ps1 -TunnelId 'tunnel_REPLACE_ME' -Label Study -Actions
 ```
 
+With a saved profile you can use `./Start-Daybreak.ps1 -Resume -Actions` instead. Confirm private access each time.
+
 **Refresh the plugin's tools on ChatGPT web** after the mode change. Reconnect the private plugin if its tool list is still stale. Start a fresh chat. Check for `control` mode and repeat the harmless approval test. A successful test unlocks requests in that chat. Each action still requires its own review.
 
 > Use Daybreak Study to open Calculator.
 
 Check the PC and exact request, then tap **Allow once**. Ask for the result. Try **Open my browser**, then **Search for Minecraft**, or **Open Minecraft** if the launcher is installed. Navigation requires a supported foreground browser. For window actions, ask for the windows first. Approving a list shares eligible titles with the chat. Each action has its own 90-second expiry. If delivery is uncertain, ask for `daybreak_result` before retrying. After three minutes of inactivity, run the test again.
 
-The PC must be unlocked to act. Windows sign-in, secure prompts, a reboot and reconnecting after shutdown may require access to the host. No service or startup task is installed. To start another time, change to the extracted folder and repeat the desired launch command.
+The PC must be unlocked to act. Windows sign-in, secure prompts, a reboot and reconnecting after shutdown may require access to the host. No Windows service is installed. Sign-in startup is optional. To start another time, change to the extracted folder and repeat the desired launch command.
 
 ## Disconnect or remove
 
-Press **Ctrl+C** in the Windows console. Stop the client before switching modes. Remove the private plugin from ChatGPT, revoke the dedicated key and remove the tunnel in Platform settings. Delete the extracted folder when finished. These steps leave existing Codex registrations alone.
+Press **Ctrl+C** in the Windows console. Stop the client before switching modes. Run `./Start-Daybreak.ps1 -Forget` to remove the saved profile and sign-in link. Remove the private plugin from ChatGPT, revoke the dedicated key and remove the tunnel in Platform settings. Delete the extracted folder when finished. These steps leave existing Codex registrations alone.
 
 ## Optional local Codex alternative
 

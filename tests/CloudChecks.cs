@@ -56,9 +56,12 @@ internal static partial class Program
         ticket=Ask("check_approval");
         Check(Failed(Call("check_approval")) && Content(Call("result")).Contains("Waiting"),"only one pending");
         Check(!Failed(Decide(ticket,"deny")) && Failed(Call("open_browser")),"denial");
+        Check(Data(Call("status")).GetProperty("testDeclineSeen").GetBoolean(),"decline diagnostic");
+        Check(!Data(Call("status",session:"b")).GetProperty("testDeclineSeen").GetBoolean(),"no inherited tablet check");
         Check(!Failed(Decide(Ask("check_approval"))) && pc.Actions==0,"test has no action");
         Check(Failed(Call("open_browser",new{approve=true})) && Failed(Call("review",new{choice="allow"})),"no implicit approval");
         ticket=Ask("search_web",new{query="chess"},match:"chess");
+        Check(Data(Call("status")).GetProperty("waitingForTap").GetBoolean() && !Content(Call("status")).Contains("chess"),"private pending diagnostic");
         string other=Ask("check_approval",session:"b");
         Init();
         Check(Failed(Decide(ticket,session:"b")) && Failed(Decide(other)) && Failed(Decide(ticket,"ok")),"wrong chat or choice");
