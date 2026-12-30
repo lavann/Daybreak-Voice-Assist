@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+- Share a single window and use numbered, accessible targets to propose clicks and text entry in empty fields.
+- Review the window and action locally. Recheck the target before acting. Pause, target changes and timeout invalidate pending actions.
+
 ## 0.2.0 - 2026-12-30
 
 - Refine searches, repeat supported actions, open the last subject as an allowed app or clear the five-minute context.

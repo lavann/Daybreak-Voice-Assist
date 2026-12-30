@@ -23,6 +23,8 @@ jobs:
         run: |
           '{"sdk":{"version":"10.0.100","rollForward":"latestFeature","allowPrerelease":false}}' | Set-Content global.json
           ./scripts/Build.ps1
+          ./tests/bin/Release/net10.0-windows/VoiceChecks.exe --test-ui
+          if ($LASTEXITCODE) { throw 'Desktop fixture failed' }
           $version=([xml](Get-Content src/Daybreak.VoiceAssist.csproj -Raw)).Project.PropertyGroup.Version
           "folder=artifacts/v$version" >> $env:GITHUB_OUTPUT
       - name: Test the packaged desktop and plugin

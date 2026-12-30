@@ -26,9 +26,10 @@ internal static class Language
     internal static Call? Parse(string? speech, bool requireWakeWord = false)
     {
         if (!Allowed(speech)) return null;
-        string text = Normal(speech!).TrimEnd('.', '!', ' ');
+        string text = Normal(speech!);
         if (text.StartsWith("Daybreak ", StringComparison.OrdinalIgnoreCase)) text = text[9..].TrimStart();
         else if (requireWakeWord) return null;
+        if(!text.StartsWith("type ",StringComparison.OrdinalIgnoreCase)) text=text.TrimEnd('.', '!', ' ');
         string lower = text.ToLowerInvariant();
         if (lower is "stop listening" or "stop" or "pause" or "pause control") return new("pause");
         if (lower is "status" or "are you online") return new("status");
@@ -36,6 +37,7 @@ internal static class Language
         if (lower is "do that again" or "repeat that" or "again") return new("repeat");
         if (lower is "open it" or "launch it") return new("open-last");
         if (lower is "search for that" or "search for it") return new("search-last");
+        if (Interaction.Parse(text) is { } control) return control;
         if (lower.StartsWith("add ",StringComparison.Ordinal)) return new("refine", text[4..]);
         if (lower is "scroll up" or "scroll down" or "go back" or "go forward")
             return new("browser", lower[(lower.LastIndexOf(' ') + 1)..]);
@@ -80,6 +82,7 @@ internal interface IDesktop
 internal sealed partial class Controls(IDesktop desktop, Func<long> now)
 {
     private long _expiry;
+    internal List<IFeature> Features { get; } = [];
     private readonly Dictionary<string, AppChoice> _apps = new(StringComparer.OrdinalIgnoreCase);
     internal IEnumerable<string> Names => _apps.Keys.OrderBy(s => s, StringComparer.OrdinalIgnoreCase);
     internal bool Active => _expiry > now();
@@ -87,13 +90,15 @@ internal sealed partial class Controls(IDesktop desktop, Func<long> now)
     internal void Enable(int minutes)
     {
         if (minutes is not (15 or 60 or 240) || !desktop.Unlocked) return;
-        Pause();
+        if (_expiry!=0) Pause();
+        _history.Clear();
         _expiry = now() + 60000L * minutes;
     }
     internal void Pause()
     {
         _expiry=0;
         _history.Clear();
+        foreach (var feature in Features) feature.Clear();
     }
     internal void Share(AppChoice app) => _apps[Language.AppName(app.Name)] = app;
     internal void Remove(string name) => _apps.Remove(name);
@@ -130,6 +135,8 @@ internal sealed partial class Controls(IDesktop desktop, Func<long> now)
                 return Reply.Fail("Please name the app or search topic. Context lasts five minutes.");
             call=resolved;
         }
+        foreach(var feature in Features)
+            if (feature.Try(call,fromCodex,channel) is { } result) return result;
         var reply=Execute(call);
         if (reply.Ok && call.Action is "app" or "web" or "search" or "browser")
             Remember(call,fromCodex,channel);

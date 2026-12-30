@@ -75,7 +75,7 @@ internal static class Bridge
     private static async Task Send<T>(Stream stream,T value,CancellationToken cancel)
     {
         byte[] data=JsonSerializer.SerializeToUtf8Bytes(value);
-        if (data.Length>8192) throw new InvalidDataException();
+        if (data.Length>32768) throw new InvalidDataException();
         await stream.WriteAsync(BitConverter.GetBytes(data.Length),cancel);
         await stream.WriteAsync(data,cancel);
     }
@@ -84,7 +84,7 @@ internal static class Bridge
         byte[] count=new byte[4];
         await stream.ReadExactlyAsync(count,cancel);
         int length=BitConverter.ToInt32(count);
-        if(length is <1 or >8192) throw new InvalidDataException();
+        if(length is <1 or >32768) throw new InvalidDataException();
         byte[] data=new byte[length];
         await stream.ReadExactlyAsync(data,cancel);
         return JsonSerializer.Deserialize<T>(data);

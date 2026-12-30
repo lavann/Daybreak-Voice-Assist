@@ -29,6 +29,7 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (DesktopFixture.Run(args)) return;
         if (args is ["--render",string png]) {Render(png);return;}
         long time=0;
         var pc=new Fake();
@@ -78,7 +79,7 @@ internal static class Program
         Check(Rpc("initialize",new{protocolVersion="2025-06-18"}).Contains("2025-06-18"),"negotiation");
         Check(server.ProcessLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").Result==null,"notification");
         using var listing=JsonDocument.Parse(Rpc("tools/list",new{}));
-        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==7,"advertised tools");
+        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==8,"advertised tools");
         Check(Rpc("tools/call",new{name="daybreak_open_browser",arguments=new {url="bad"}}).Contains("-32602"),"strict schema");
         Check(Rpc("tools/call",new{name="daybreak_browser_control",arguments=new {action="enter"}}).Contains("-32602"),"no arbitrary key");
         Check(Rpc("tools/call",new{name="daybreak_open_app",arguments=new {name="Calculator",arguments="unexpected"}}).Contains("-32602"),"no command line");
@@ -89,6 +90,7 @@ internal static class Program
         Check(Rpc("invalid",new{}).Contains("-32601") && server.ProcessLine("{").Result!.Contains("-32700"),"protocol errors");
         Check(new Controls(pc,()=>0).Names.Count()==0,"no sharing across launches");
         ConversationChecks();
+        InteractionChecks();
         if(args.Contains("--speech")) Speech();
         if(args.Contains("--catalogue"))
         {
@@ -97,6 +99,34 @@ internal static class Program
             Check(choices.Length>0,"AppsFolder");
         }
         Console.WriteLine($"PASS {_checks} checks");
+    }
+    private static void InteractionChecks()
+    {
+        long now=0;
+        var pc=new Fake();
+        var gate=new Controls(pc,()=>now);
+        var view=new Interaction(()=>now);
+        gate.Features.Add(view);
+        var ch=Guid.NewGuid();
+        Reply Remote(string text)=>gate.Run(new("say",text,ch),true);
+        var window=new SharedWindow(11,42,7,"Test","Example");
+        Target[] rows=[new("1","Refresh",false),new("2","Name",true),new("3","Refresh",false)];
+        gate.Enable(15);
+        Check(!Remote("show controls").Ok,"no implicit screen access");
+        view.Set(window,rows);
+        Check(Remote("show controls").Message.Contains("Field · Name"),"visible targets");
+        Check(!Remote("click Refresh").Ok && !Remote("click two").Ok,"ambiguity or wrong type");
+        Check(Remote("click number one").Ok && !Remote("click three").Ok,"single pending action");
+        Check(!Remote("confirm action").Ok && view.Take(true,true)==null,"Codex cannot approve itself");
+        Check(view.Take(false,true)?.Target==rows[0] && view.Take(false,true)==null,"approval is single-use");
+        Check(Remote("type hello into two").Ok && view.Pending?.Text=="hello","draft");
+        now+=30000;
+        Check(view.Take(false,true)==null,"reject expired draft");
+        Check(!Remote("type x into three").Ok && !Remote("click 999").Ok,"invalid targets");
+        Remote("click one");view.Set(window,rows);
+        Check(view.Pending==null,"list change cancels draft");
+        Remote("click three");gate.Pause();
+        Check(view.Pending==null && view.Window==null && !Remote("show controls").Ok,"pause forgets shared window");
     }
     private static void ConversationChecks()
     {

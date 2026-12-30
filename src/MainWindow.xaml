@@ -70,12 +70,25 @@
  <DockPanel Margin="24,20,24,12">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
    <Button DockPanel.Dock="Right" Content="Pause all" Click="PauseClick" ToolTip="Stop this microphone and the Daybreak bridge. Codex has separate controls." VerticalAlignment="Center"/>
+   <Button DockPanel.Dock="Right" Name="Share" Content="Share a window" Margin="0,0,8,0" Click="ShareClick" VerticalAlignment="Center"/>
    <Image DockPanel.Dock="Left" Source="Daybreak.ico" Width="44" Height="44" Margin="0,0,13,0"/>
    <StackPanel>
     <TextBlock Text="Daybreak Voice Assist" FontSize="24" FontWeight="SemiBold"/>
     <TextBlock Name="HostLabel" Style="{StaticResource Note}" Text="Windows host"/>
    </StackPanel>
   </DockPanel>
+  <Border Name="ReviewPanel" DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14" Visibility="Collapsed" BorderBrush="{StaticResource Gold}">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+     <Button Content="Cancel" Click="RejectClick" Margin="8,0"/>
+     <Button Name="Approve" Content="Allow once" Click="ApproveClick" Style="{StaticResource Primary}"/>
+    </StackPanel>
+    <StackPanel>
+     <TextBlock Name="RequestBy" FontWeight="SemiBold" Foreground="{StaticResource Gold}"/>
+     <TextBlock Name="ProposalText"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
   <TextBlock Name="Foot" DockPanel.Dock="Bottom" Style="{StaticResource Note}" FontSize="12" Text="Close this window to stop Voice Assist."/>
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <Grid Name="Layout">

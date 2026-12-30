@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SetupInteraction();
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         HostLabel.Text=Environment.MachineName+"   ·   Windows host";
@@ -121,7 +122,7 @@ public partial class MainWindow : Window
         if (_closed.IsCancellationRequested) return;
         _control.Prune();
         if (_listener!=null && Environment.TickCount64>=_listenUntil) StopMic();
-        if ((_listener!=null || _control.Active) && !new WindowsDesktop().Unlocked)
+        if ((_listener!=null || _control.Active || _interaction.Window!=null) && !new WindowsDesktop().Unlocked)
         { Pause();return; }
         State.Text=_control.Active?$"On · {_control.Minutes} min":"Paused";
         Duration.IsEnabled=!_control.Active;
@@ -145,7 +146,7 @@ public partial class MainWindow : Window
         bool wake=HandsFree.IsChecked==true;
         try
         {
-            var engine=VoiceInput.Create(_control.Names,wake,_control.LocalContext);
+            var engine=VoiceInput.Create(_control.Names,wake,_control.LocalContext,_interaction.Window!=null);
             _listener=engine;
             engine.SpeechRecognized+=(_,eventArgs)=>
             {
@@ -223,7 +224,7 @@ public partial class MainWindow : Window
         if(reply.Ok && (call.Action=="pause" || call.Action=="say" &&
             Daybreak.Voice.Language.Parse(call.Value)?.Action=="pause")) Pause();
         if(!remote || call.Action!="status") Inform((remote?"CODEX":"LOCAL")+(reply.Ok?"":" · DECLINED"),reply.Message);
-        if (!remote && SpeakBack.IsChecked==true && call.Action!="pause")
+        if (!remote && SpeakBack.IsChecked==true && call.Action!="pause" && _listener==null)
         {
             try
             {

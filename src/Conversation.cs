@@ -10,6 +10,7 @@ internal sealed partial class Controls
     {
         long at=now();
         if (_expiry!=0 && _expiry<=at) Pause();
+        foreach(var feature in Features) feature.Tick();
         foreach (var key in _history.Keys.Where(k=>_history[k].Until<=at).ToArray())
             _history.Remove(key);
     }

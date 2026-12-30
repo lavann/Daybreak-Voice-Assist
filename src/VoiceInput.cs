@@ -9,7 +9,7 @@ internal static class VoiceInput
         .Where(r=>r.Culture.TwoLetterISOLanguageName=="en")
         .OrderByDescending(r=>r.Culture.Name==CultureInfo.CurrentUICulture.Name).FirstOrDefault();
 
-    internal static SpeechRecognitionEngine Create(IEnumerable<string> apps,bool wake,bool hasContext=false)
+    internal static SpeechRecognitionEngine Create(IEnumerable<string> apps,bool wake,bool hasContext=false,bool window=false)
     {
         var info=English()??throw new InvalidOperationException("English speech recognition unavailable.");
         var engine=new SpeechRecognitionEngine(info);
@@ -35,13 +35,22 @@ internal static class VoiceInput
             var fixedPhrases=Phrase();
             fixedPhrases.Append(new Choices(commands.ToArray()));
             engine.LoadGrammar(new Grammar(fixedPhrases){Name="Daybreak commands",Priority=10});
+            if(window)
+            {
+                var local=Phrase();
+                local.Append(new Choices("show controls","refresh controls","confirm action","cancel action"));
+                engine.LoadGrammar(new Grammar(local){Name="Window controls"});
+            }
             if (wake || hasContext)
             {
                 var follow=Phrase();
                 follow.Append(new Choices("repeat that","do that again","forget that","clear context","open it","search for that"));
                 engine.LoadGrammar(new Grammar(follow){Name="Follow up"});
             }
-            foreach (string prefix in wake || hasContext ? new[]{"search for","add"} : new[]{"search for"})
+            var prefixes=new List<string>{"search for"};
+            if(wake || hasContext)prefixes.Add("add");
+            if(window) prefixes.AddRange(["click","type"]);
+            foreach (string prefix in prefixes)
             {
                 var search=Phrase();
                 search.Append(prefix);
