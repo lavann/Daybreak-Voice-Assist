@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 - 2026-12-30
+
+- Open Voice Remote in a compatible MCP Apps host. Use big touch targets and keyboard dictation, then review and send a single command.
+- Use the included offline HTML composer to prepare prompts for clients without MCP Apps. It cannot operate a PC on its own.
+
 ## 0.4.0 - 2026-12-30
 
 - Share up to eight windows locally. List or switch them by number and manage the selected layout from voice or Codex.

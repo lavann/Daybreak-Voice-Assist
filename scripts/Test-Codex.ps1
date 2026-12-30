@@ -43,7 +43,7 @@ try{
     $list=Invoke-VoiceDiscovery 2 'mcpServerStatus/list' @{limit=100}
     $voice=@($list.data|Where-Object name -eq 'daybreak-voice')
     if($voice.Count -ne 1 -or $voice[0].toolsError){throw 'Missing Daybreak plugin'}
-    $expected='daybreak_status','daybreak_open_app','daybreak_open_browser','daybreak_search_web','daybreak_browser_control','daybreak_pause','daybreak_command','daybreak_controls','daybreak_window'
+    $expected='daybreak_status','daybreak_open_app','daybreak_open_browser','daybreak_search_web','daybreak_browser_control','daybreak_pause','daybreak_command','daybreak_controls','daybreak_window','daybreak_panel'
     if(Compare-Object $expected $voice[0].tools.PSObject.Properties.Name){throw 'Unexpected Daybreak tool list'}
     "PASS Codex discovered all $($expected.Count) Daybreak tools in an isolated profile"
 }finally{

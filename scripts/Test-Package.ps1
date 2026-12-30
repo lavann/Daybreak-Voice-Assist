@@ -54,7 +54,7 @@ try{
     if(('v'+$hello.serverInfo.version) -ne $version){throw 'Version mismatch'}
     $server.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
     $listing=Send-VoiceRpc 'tools/list' @{}
-    if($listing.tools.Count -ne 9){throw 'Tool count mismatch'}
+    if($listing.tools.Count -ne 10){throw 'Tool count mismatch'}
     "PASS single-file MCP handshake, $($listing.tools.Count) tools and release digests"
     if($Desktop){
         if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Use a disposable GitHub runner for the desktop test.'}

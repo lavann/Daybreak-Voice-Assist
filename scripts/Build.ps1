@@ -38,6 +38,7 @@ try {
     Copy-Item -LiteralPath plugins/daybreak-voice/plugin.json,plugins/daybreak-voice/mcp.json -Destination $component
     Copy-Item -LiteralPath plugins/daybreak-voice/skills -Destination $component -Recurse
     Copy-Item -LiteralPath LICENSE,NOTICE.md,SETUP.md -Destination $bundle
+    Copy-Item -LiteralPath panel/Voice-Remote.html -Destination $bundle
     $pkgFolder=(Get-Content -LiteralPath src/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable).packageFolders.Keys
     $notices=$pkgFolder | ForEach-Object {Join-Path $_ 'system.speech/10.0.12/THIRD-PARTY-NOTICES.TXT'} | Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1
     if(!$notices){throw 'Missing System.Speech third-party notices'}

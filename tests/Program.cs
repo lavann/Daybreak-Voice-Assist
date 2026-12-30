@@ -79,7 +79,12 @@ internal static class Program
         Check(Rpc("initialize",new{protocolVersion="2025-06-18"}).Contains("2025-06-18"),"negotiation");
         Check(server.ProcessLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").Result==null,"notification");
         using var listing=JsonDocument.Parse(Rpc("tools/list",new{}));
-        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==9,"advertised tools");
+        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==10,"advertised tools");
+        Check(Rpc("resources/list",new{}).Contains("ui://daybreak/remote.html"),"panel discovery");
+        using var panel=JsonDocument.Parse(Rpc("resources/read",new{uri="ui://daybreak/remote.html"}));
+        var html=panel.RootElement.GetProperty("result").GetProperty("contents")[0].GetProperty("text").GetString()!;
+        Check(html.Contains("const embedded=true;") && html.Contains("ui/initialize") && html.Contains("connect-src 'none'"),"isolated touch panel");
+        Check(Rpc("resources/read",new{uri="file:///nonexistent"}).Contains("Unknown resource"),"no other resource access");
         Check(Rpc("tools/call",new{name="daybreak_open_browser",arguments=new {url="bad"}}).Contains("-32602"),"strict schema");
         Check(Rpc("tools/call",new{name="daybreak_browser_control",arguments=new {action="enter"}}).Contains("-32602"),"no arbitrary key");
         Check(Rpc("tools/call",new{name="daybreak_open_app",arguments=new {name="Calculator",arguments="unexpected"}}).Contains("-32602"),"no command line");

@@ -40,6 +40,12 @@ Check the plugin in your desktop client and enable it if required. Restart the c
 
 Voice Assist has no public listener, independent mobile app or remote unlock feature. Pairing and voice availability depend on OpenAI’s supported host and client features. Windows speech recognition runs on the host for local commands. Voice, prompts and approvals sent using Codex use your existing service and account limits. Search phrases go to Google. Visual work is governed by [Computer Use permissions](https://learn.chatgpt.com/docs/computer-use).
 
+## Phone and tablet controls
+
+Ask “Show the Daybreak Voice Remote” in a connected task. Hosts that render MCP Apps can show the touch panel. Pick a shortcut or use keyboard dictation. Review the words, then tap **Send to PC**. **Host linked** means the panel has connected to its MCP host. Use **Status** to check the Windows bridge and whether it is enabled.
+
+If the host does not display the panel, use voice or keyboard dictation in the paired Codex task. You can also open the ZIP’s self-contained **Voice-Remote.html** on your device and use **Copy prompt**. The standalone file is a composer with no network access. Paste the prompt into the connected task yourself. It cannot send commands or pause the PC directly.
+
 ## Stop and remove
 
 Use **Pause all** or **Ctrl+Alt+F12** if the shortcut is shown. Closing the window ends the local bridge. Locking Windows, switching sessions or suspending the PC pauses the app. The bridge cannot enable itself.
