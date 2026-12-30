@@ -1,0 +1,145 @@
+using Daybreak.Voice;
+using System.IO;
+using System.Speech.Synthesis;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+internal static class Program
+{
+    private static int _checks;
+    private static void Check(bool condition,string label)
+    {
+        if(!condition) throw new Exception(label);
+        _checks++;
+    }
+    private sealed class Fake : IDesktop
+    {
+        public bool Unlocked {get;set;}=true;
+        public Uri? LastUrl;
+        public AppChoice? LastApp;
+        public string? Navigation;
+        public int Actions;
+        public bool Web(Uri uri){Actions++;LastUrl=uri;return true;}
+        public bool Start(AppChoice app){Actions++;LastApp=app;return true;}
+        public Reply Navigate(string action){Actions++; Navigation=action;return Reply.Done("Sent");}
+    }
+
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        if (args is ["--render",string png]) {Render(png);return;}
+        long time=0;
+        var pc=new Fake();
+        var gate=new Controls(pc,()=>time);
+        var craft=new AppChoice("Minecraft Launcher",[2]);
+        gate.Defaults([new("Calculator",[1]),craft,new("Private",[3])]);
+        Check(Language.Parse("Open browser")==new Call("web"),"open");
+        Check(Language.Parse("open my DEFAULT browser!")==new Call("web"),"default");
+        Check(Language.Parse("search for Minecraft")==new Call("search","Minecraft"),"follow up");
+        Check(Language.Parse("  Daybreak   open   mine craft ",true)==new Call("app","Minecraft"),"alias");
+        Check(Language.Parse("open notepad",true)==null,"wake required");
+        Check(Language.Parse("Daybreak pause control",true)==new Call("pause"),"pause phrase");
+        Check(Language.Parse("go forward")==new Call("browser","forward"),"browser");
+        Check(!Language.Confident(new("web"),.61f,true) && Language.Confident(new("web"),.61f,false),"wake threshold");
+        Check(!Language.Confident(new("app","Calculator"),.4f,false),"reject low confidence");
+        Check(Language.Parse("open browser\nbad")==null && Language.Parse(new string('x',321))==null,"limits");
+        Check(Language.Parse("erase my files")==null && Language.Parse(null)==null,"unknown");
+        Check(!gate.Run(new("web"),true).Ok && pc.Actions==0,"paused by default");
+        Check(!gate.Run(new("app","Private"),false).Ok && pc.Actions==0,"unshared");
+        gate.Enable(2);
+        Check(!gate.Active,"duration");
+        gate.Enable(15);
+        Check(gate.Active && gate.Minutes==15,"explicit grant");
+        Check(gate.Run(Language.Parse("open Minecraft")!,true).Ok && pc.LastApp==craft,"catalogue target");
+        Check(gate.Run(new("web"),true).Ok && pc.LastUrl?.Host=="www.google.com","default browser");
+        string query="chess &x=1# + å /? | text";
+        Check(gate.Run(new("search",query),true).Ok && pc.LastUrl!.AbsoluteUri.EndsWith(Uri.EscapeDataString(query)) &&
+            pc.LastUrl.Fragment.Length==0 && !pc.LastUrl.Query.Contains('&'),"search is data, not a URL or options");
+        Check(gate.Run(new("browser","up"),true).Ok && pc.Navigation=="up","navigation");
+        int count=pc.Actions;
+        foreach(var name in new[]{"cmd.exe /c dir","C:\\app.exe","https://example.org","Minecraft --options",""})
+            Check(!gate.Run(new("app",name),true).Ok && pc.Actions==count,"no executable or argument input");
+        Check(!gate.Run(new("browser","submit"),true).Ok && pc.Actions==count,"no freeform keys");
+        gate.Remove("Minecraft");
+        Check(!gate.Run(new("app","Minecraft"),true).Ok && pc.Actions==count,"missing Minecraft");
+        time=900000;
+        Check(!gate.Run(new("web"),true).Ok && pc.Actions==count,"expiry");
+        gate.Enable(60);pc.Unlocked=false;
+        Check(!gate.Run(new("web"),true).Ok && !gate.Active && pc.Actions==count,"lock");
+        pc.Unlocked=true;
+        gate.Enable(15);
+        Check(gate.Run(new("pause"),true).Ok && !gate.Active,"remote pause");
+        gate.Enable(15);
+        var server=new McpServer(c=>Task.FromResult(gate.Run(c,true)));
+        string Rpc(string method,object p)=>server.ProcessLine(JsonSerializer.Serialize(new {jsonrpc="2.0",id=7,method,@params=p})).GetAwaiter().GetResult()!;
+        Check(Rpc("tools/list",new{}).Contains("-32002"),"initialize required");
+        Check(Rpc("initialize",new{protocolVersion="2025-06-18"}).Contains("2025-06-18"),"negotiation");
+        Check(server.ProcessLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").Result==null,"notification");
+        using var listing=JsonDocument.Parse(Rpc("tools/list",new{}));
+        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==6,"advertised tools");
+        Check(Rpc("tools/call",new{name="daybreak_open_browser",arguments=new {url="bad"}}).Contains("-32602"),"strict schema");
+        Check(Rpc("tools/call",new{name="daybreak_browser_control",arguments=new {action="enter"}}).Contains("-32602"),"no arbitrary key");
+        Check(Rpc("tools/call",new{name="daybreak_open_app",arguments=new {name="Calculator",arguments="unexpected"}}).Contains("-32602"),"no command line");
+        Check(Rpc("tools/call",new{name="daybreak_search_web",arguments=new{query="Minecraft"}}).Contains("\"isError\":false")&&
+            pc.LastUrl!.Query=="?q=Minecraft","search tool");
+        Check(Rpc("tools/call",new{name="daybreak_pause"}).Contains("\"isError\":false") &&
+            Rpc("tools/call",new{name="daybreak_open_browser"}).Contains("\"isError\":true"),"pause stops actions");
+        Check(Rpc("invalid",new{}).Contains("-32601") && server.ProcessLine("{").Result!.Contains("-32700"),"protocol errors");
+        Check(new Controls(pc,()=>0).Names.Count()==0,"no sharing across launches");
+        if(args.Contains("--speech")) Speech();
+        if(args.Contains("--catalogue"))
+        {
+            var choices=WindowsDesktop.Apps().GetAwaiter().GetResult();
+            Console.WriteLine($"Windows catalogue: {choices.Length} unique entries, Minecraft present: {choices.Any(a=>Language.AppName(a.Name)=="Minecraft")}");
+            Check(choices.Length>0,"AppsFolder");
+        }
+        Console.WriteLine($"PASS {_checks} checks");
+    }
+    private static void Speech()
+    {
+        Console.WriteLine("Windows recogniser: "+VoiceInput.English()?.Culture.Name);
+        foreach(string phrase in new[]{"open browser","search for Minecraft","open Minecraft","Daybreak scroll down"})
+        {
+            using var wav=new MemoryStream();
+            using(var synth=new SpeechSynthesizer())
+            {
+                var voice=synth.GetInstalledVoices().First(v=>v.Enabled && v.VoiceInfo.Culture.TwoLetterISOLanguageName=="en");
+                synth.SelectVoice(voice.VoiceInfo.Name);
+                synth.SetOutputToWaveStream(wav);synth.Speak(phrase);synth.SetOutputToNull();
+            }
+            wav.Position=0;
+            using var engine=VoiceInput.Create(["Calculator","Notepad"],phrase.StartsWith("Daybreak"));
+            engine.SetInputToWaveStream(wav);
+            var heard=engine.Recognize(TimeSpan.FromSeconds(6));
+            Console.WriteLine($"Synthesised {phrase} -> {heard?.Text ?? "(no match)"} · {heard?.Confidence:F2} · {engine.Grammars.Count} grammars");
+            Check(heard!=null && Language.Parse(heard.Text)==Language.Parse(phrase),"speech recognition: "+phrase);
+            Check(Language.Confident(Language.Parse(heard!.Text)!,heard.Confidence,phrase.StartsWith("Daybreak")),"voice threshold: "+phrase);
+        }
+    }
+    private static void Render(string path)
+    {
+        var app=new Application();
+        var w=new MainWindow();
+        var root=(FrameworkElement)w.Content;
+        w.HostLabel.Text="Studio PC   ·   Windows host";
+        w.Connection.Text="Local bridge ready · no device requests yet";
+        w.Enable.IsEnabled=w.Mic.IsEnabled=w.Add.IsEnabled=true;
+        w.Choices.ItemsSource=new[]{"Photos"};w.Choices.SelectedIndex=0;
+        foreach(var title in new[]{"Calculator", "Minecraft", "Notepad", "Paint"})
+            w.Allowed.Children.Add(new System.Windows.Controls.Button{Content=title+"  ×",Style=(Style)w.FindResource("Sample")});
+        root.Measure(new Size(960,784));root.Arrange(new Rect(0,0,960,784));root.UpdateLayout();
+        var frame=new RenderTargetBitmap(960,784,96,96,PixelFormats.Pbgra32);
+        var drawing=new DrawingVisual();
+        using(var g=drawing.RenderOpen())
+        {
+            g.DrawRectangle(w.Background,null,new Rect(0,0,960,784));
+            g.DrawRectangle(new VisualBrush(root),null,new Rect(24,20,912,752));
+        }
+        frame.Render(drawing);
+        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(frame));
+        using var output=File.Create(path);png.Save(output);
+        app.Shutdown();
+    }
+}

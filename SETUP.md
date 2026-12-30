@@ -1,0 +1,48 @@
+# Connect a Windows PC
+
+Use Windows 11 x64 with the [Microsoft .NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) for the release build. Install the Windows English speech pack if you plan to speak directly to the PC. The Windows app also accepts typed commands.
+
+## Local voice
+
+1. Download the ZIP from [Releases](https://github.com/lavann/Daybreak-Voice-Assist/releases) and extract it to a permanent directory. Keep the hidden `.agents` folder. Verify the ZIP against SHA256SUMS.txt with `Get-FileHash`.
+2. Open `Daybreak.VoiceAssist.exe` at the top of the extracted folder. The microphone and Codex control both start off.
+3. Click the microphone and say “Open browser”. For a sequence, check **Hands-free**, click the microphone and say “Daybreak open browser”, then “Daybreak search for Minecraft”. Allow a pause between instructions. Say “Daybreak stop listening” or use **Pause all** to stop this app.
+4. Check **Allowed apps**. Click a name to remove it. Add installed apps from the drop-down only if you want both local voice and authorised Codex sessions to be able to launch them. App choices reset when the window closes.
+
+The separate EXE download supports local use. The ZIP includes both the app and the Codex plugin.
+
+## Install the Codex host plugin
+
+Use a recent Windows [Codex CLI](https://developers.openai.com/codex/cli/) with plugin marketplace support. From PowerShell in the **extracted ZIP root** run the following commands.
+
+```powershell
+codex plugin marketplace add (Get-Location).Path
+codex plugin add daybreak-voice@harten-daybreak
+```
+
+Check the plugin in your desktop client and enable it if required. Restart the client after saving work if it hasn't picked up the plugin. Start a fresh task on the host and ask “Use Daybreak Voice to check whether my PC is online”. The status command should report that controls are paused. If the tools are missing, check that you installed the built ZIP and the host selected in Codex is this Windows PC.
+
+## From a phone, tablet or laptop
+
+1. On the Windows host, open the desktop app’s **Settings → Connections → Control this PC**. Choose **Set up** or **Add**. Scan the QR code on your device and finish account verification. Use the same account and workspace. Pair each supported device separately.
+2. Select the connected PC in **Codex** or **Remote** in the mobile app. For a supported laptop use **Settings → Connections → Control other devices**. Available controls vary by client and workspace. See [Remote connections](https://learn.chatgpt.com/docs/remote-connections).
+3. On the PC, check the listed apps and choose **Enable** for a limited session. Leave Voice Assist running. This allows the Daybreak tools for local Codex clients in your Windows session. It does not restrict access to one particular phone.
+4. Use [voice chat](https://learn.chatgpt.com/docs/features/voice) where available, or use your device keyboard’s dictation to send the request in the same Codex task. Say “Use Daybreak Voice to open my browser”, then “Search for Minecraft”.
+5. For screen reading, clicks and text entry, review **Settings → Computer use** separately on the host. Ask “Use Computer Use to read the results. Tell me which one is the official site.” Approve access only to apps you intend to share. Keep Windows awake, unlocked and visible. Don't use the keyboard and mouse at the same time as Computer Use.
+
+Voice Assist has no public listener, independent mobile app or remote unlock feature. Pairing and voice availability depend on OpenAI’s supported host and client features. Windows speech recognition runs on the host for local commands. Voice, prompts and approvals sent using Codex use your existing service and account limits. Search phrases go to Google. Visual work is governed by [Computer Use permissions](https://learn.chatgpt.com/docs/computer-use).
+
+## Stop and remove
+
+Use **Pause all** or **Ctrl+Alt+F12** if the shortcut is shown. Closing the window ends the local bridge. Locking Windows, switching sessions or suspending the PC pauses the app. The bridge cannot enable itself.
+
+To stop remote access, separately disconnect the device in **Settings → Connections**, end the Codex task and review Computer Use permissions. Pausing Daybreak does not revoke those separate capabilities.
+
+Remove the local plugin and its dedicated marketplace before deleting the extracted folder.
+
+```powershell
+codex plugin remove daybreak-voice@harten-daybreak
+codex plugin marketplace remove harten-daybreak
+```
+
+For an update, remove the old plugin and marketplace, exit the old app, extract the new ZIP, and repeat setup. Both executable copies must be the same build.

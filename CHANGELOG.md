@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 - 2026-12-30
+
+First public preview of Daybreak Voice Assist for Windows x64.
+
+- Local English speech commands, optional wake phrase and typed input.
+- Open allowed Start apps, launch the default browser, search Google and navigate a foreground browser.
+- Desktop Codex plugin with six local MCP tools and a skill for follow-up requests through authorised Computer Use.
+- Timed opt-in control, a local pause shortcut and automatic pause on lock or suspend.
+
+Download the **ZIP** for the app and plugin. Extract it and follow **SETUP.md** on the host PC. The separate EXE runs local commands. Requires the .NET 10 Desktop Runtime. For remote voice, pair a supported device with your Codex host. No public MCP endpoint is required.

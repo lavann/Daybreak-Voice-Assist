@@ -1,0 +1,172 @@
+<Window x:Class="Daybreak.Voice.MainWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Daybreak Voice Assist" Icon="Daybreak.ico" Width="974" Height="814" MinWidth="465" MinHeight="420"
+ Background="#101916" Foreground="#F1F6F2" FontFamily="Segoe UI" FontSize="14"
+ WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Ink" Color="#F1F6F2"/>
+  <SolidColorBrush x:Key="Muted" Color="#B1C4BC"/>
+  <SolidColorBrush x:Key="Gold" Color="#F6B949"/>
+  <SolidColorBrush x:Key="Mint" Color="#83D5C3"/>
+  <SolidColorBrush x:Key="Panel" Color="#1B2B25"/>
+  <SolidColorBrush x:Key="Soft" Color="#2C4139"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Note" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="LineHeight" Value="20"/>
+  </Style>
+  <Style x:Key="Overline" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{StaticResource Mint}"/>
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Background" Value="{StaticResource Panel}"/>
+   <Setter Property="BorderBrush" Value="#30463D"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="CornerRadius" Value="15"/>
+   <Setter Property="Padding" Value="20"/>
+   <Setter Property="Margin" Value="0,0,0,14"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="{StaticResource Soft}"/>
+   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Padding" Value="15,9"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Chrome" BorderBrush="Transparent" BorderThickness="1" CornerRadius="9" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#B1C4BC"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="White"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".7"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".5"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style TargetType="Button" x:Key="Primary" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{StaticResource Gold}"/>
+   <Setter Property="Foreground" Value="#1D221B"/>
+  </Style>
+  <Style TargetType="Button" x:Key="Sample" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Padding" Value="10,6"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Margin" Value="0,0,6,6"/>
+   <Setter Property="ToolTip" Value="Put this example in the command box"/>
+  </Style>
+  <Style TargetType="ComboBox"><Setter Property="Padding" Value="9,6"/><Setter Property="MinHeight" Value="35"/></Style>
+ </Window.Resources>
+ <DockPanel Margin="24,20,24,12">
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+   <Button DockPanel.Dock="Right" Content="Pause all" Click="PauseClick" ToolTip="Stop this microphone and the Daybreak bridge. Codex has separate controls." VerticalAlignment="Center"/>
+   <Image DockPanel.Dock="Left" Source="Daybreak.ico" Width="44" Height="44" Margin="0,0,13,0"/>
+   <StackPanel>
+    <TextBlock Text="Daybreak Voice Assist" FontSize="24" FontWeight="SemiBold"/>
+    <TextBlock Name="HostLabel" Style="{StaticResource Note}" Text="Windows host"/>
+   </StackPanel>
+  </DockPanel>
+  <TextBlock Name="Foot" DockPanel.Dock="Bottom" Style="{StaticResource Note}" FontSize="12" Text="Close this window to stop Voice Assist."/>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <Grid Name="Layout">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Name="LocalPanel" Margin="0,0,14,0">
+     <Border Style="{StaticResource Card}">
+      <StackPanel>
+       <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Name="MicStatus" Style="{StaticResource Note}" Text="Mic off"/>
+        <TextBlock Text="ON THIS PC" Style="{StaticResource Overline}"/>
+       </DockPanel>
+       <Button Name="Mic" Click="MicClick" Background="#30483D" Padding="18" Margin="0,14,0,6" HorizontalAlignment="Center" AutomationProperties.Name="Toggle local microphone">
+        <Path Stroke="{StaticResource Mint}" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="34" Height="34" Stretch="Uniform"
+              Data="M12,8 A6,6 0 0 1 24,8 L24,19 A6,6 0 0 1 12,19 Z M7,17 L7,19 A11,11 0 0 0 29,19 L29,17 M18,30 L18,36 M12,36 L24,36"/>
+       </Button>
+       <TextBlock Name="ListenTitle" Text="Click to speak" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="19"/>
+       <CheckBox Name="HandsFree" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" Margin="0,9,0,14"
+                 Content="Hands-free · say “Daybreak” first" ToolTip="Listen for up to 15 minutes. Say Daybreak, stop listening to end."/>
+       <DockPanel>
+        <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="RunClick" Content="Run" Margin="8,0,0,0" AutomationProperties.Name="Run local command"/>
+        <Border Background="#101916" CornerRadius="9" Padding="10,5" BorderThickness="1" BorderBrush="#486258">
+         <Grid>
+          <TextBlock Name="Hint" Foreground="{StaticResource Muted}" Text="Or type a command" IsHitTestVisible="False"/>
+          <TextBox Name="Input" AutomationProperties.Name="Command" CaretBrush="White" BorderThickness="0" VerticalContentAlignment="Center"
+                   MaxLength="320" Background="Transparent" Foreground="White" TextChanged="TextChanged" PreviewKeyDown="OnInputKey"/>
+         </Grid>
+        </Border>
+       </DockPanel>
+       <WrapPanel Margin="0,12,0,5">
+        <Button Style="{StaticResource Sample}" Content="Open browser" Click="Example"/>
+        <Button Style="{StaticResource Sample}" Content="Search for Minecraft" Click="Example"/>
+        <Button Style="{StaticResource Sample}" Content="Open Minecraft" Click="Example"/>
+        <Button Style="{StaticResource Sample}" Content="Scroll down" Click="Example"/>
+        <Button Style="{StaticResource Sample}" Content="Go back" Click="Example"/>
+       </WrapPanel>
+       <Border CornerRadius="9" Padding="12,10" Background="#13201B">
+        <StackPanel>
+         <TextBlock Name="ResultLabel" Text="READY" Style="{StaticResource Overline}"/>
+         <TextBlock Name="Result" Text="Use short commands here. For visual tasks, speak to the paired Codex task." Margin="0,4,0,0"
+                    AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Card}">
+      <StackPanel>
+       <TextBlock Style="{StaticResource Overline}" Text="ALLOWED APPS"/>
+       <TextBlock Style="{StaticResource Note}" Margin="0,5,0,8" Text="Click a name to remove it. App choices last until you exit."/>
+       <WrapPanel Name="Allowed"/>
+       <DockPanel Margin="0,3,0,0">
+        <Button DockPanel.Dock="Right" Content="Add" Name="Add" Click="AddClick" Padding="14,6" Margin="8,0,0,0"/>
+        <ComboBox Name="Choices" IsTextSearchEnabled="True" TextSearch.TextPath="Name" AutomationProperties.Name="Installed Windows apps"/>
+       </DockPanel>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+    <StackPanel Name="CodexPanel" Grid.Column="1">
+     <Border Style="{StaticResource Card}">
+      <StackPanel>
+       <DockPanel>
+        <Border DockPanel.Dock="Right" CornerRadius="10" Padding="8,3" Background="#101916">
+         <TextBlock Name="State" Foreground="{StaticResource Gold}" Text="Paused" FontWeight="SemiBold" FontSize="12"/>
+        </Border>
+        <TextBlock Text="CODEX CONTROL" Style="{StaticResource Overline}"/>
+       </DockPanel>
+       <TextBlock Text="Connect this PC" FontWeight="SemiBold" FontSize="20" Margin="0,10,0,4"/>
+       <TextBlock Style="{StaticResource Note}" Text="Allow the Codex host to open listed apps, use Google in your default browser and navigate the foreground browser."/>
+       <DockPanel Margin="0,14,0,9">
+        <Button Name="Enable" DockPanel.Dock="Right" Content="Enable" Click="EnableClick" Style="{StaticResource Primary}" Margin="8,0,0,0"/>
+        <ComboBox Name="Duration" SelectedIndex="0" AutomationProperties.Name="Control session duration">
+         <ComboBoxItem Content="15 minutes" Tag="15"/>
+         <ComboBoxItem Content="1 hour" Tag="60"/>
+         <ComboBoxItem Content="4 hours" Tag="240"/>
+        </ComboBox>
+       </DockPanel>
+       <TextBlock Name="Connection" Style="{StaticResource Note}" Text="Checking the local bridge…"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Card}">
+      <StackPanel>
+       <TextBlock Text="PHONE  /  TABLET  /  LAPTOP" Style="{StaticResource Overline}"/>
+       <TextBlock Text="Pair through Codex" FontWeight="SemiBold" FontSize="19" Margin="0,10,0,8"/>
+       <TextBlock Text="1   Install the Daybreak Voice plugin on this PC." Margin="0,0,0,10"/>
+       <TextBlock Text="2   In the desktop app, go to Settings → Connections → Control this PC. Scan the QR code on your device." Margin="0,0,0,10"/>
+       <TextBlock Text="3   Select this host in Codex and use voice chat or keyboard dictation. Enable the bridge here when ready." Margin="0,0,0,10"/>
+       <TextBlock Style="{StaticResource Note}" Text="For clicks and screen reading, approve Computer Use separately. Keep Windows unlocked and the target visible."/>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+   </Grid>
+  </ScrollViewer>
+ </DockPanel>
+</Window>
