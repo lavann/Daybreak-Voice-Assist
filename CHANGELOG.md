@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 - 2026-12-30
+
+Voice Assist 1.0 combines local Windows voice control, the Codex plugin, Voice Remote and named agents.
+
+- Use one-shot or hands-free speech with contextual follow-ups, an optional spoken response and automatic microphone suspension during playback.
+- Open allowed apps, search the web, arrange shared windows and request clicks or text entry with local approval.
+- Check the outcome of a review on the requesting connection. Status receipts expire after two minutes.
+- Use the touch panel in compatible MCP Apps hosts or prepare prompts offline for a paired Codex task.
+- Read explicitly shared agent status and prepare drafts for review. Sending remains manual.
+
 ## 0.6.0 - 2026-12-30
 
 - Choose individually shared local Codex conversations, use spoken names, check status or opt into brief visible reply excerpts.

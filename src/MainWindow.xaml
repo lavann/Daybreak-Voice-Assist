@@ -69,9 +69,11 @@
  </Window.Resources>
  <DockPanel Margin="24,20,24,12">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-   <Button DockPanel.Dock="Right" Content="Pause all" Click="PauseClick" ToolTip="Stop this microphone and the Daybreak bridge. Codex has separate controls." VerticalAlignment="Center"/>
-   <Button DockPanel.Dock="Right" Name="Share" Content="Share a window" Margin="0,0,8,0" Click="ShareClick" VerticalAlignment="Center"/>
-   <Button DockPanel.Dock="Right" Name="AgentPicker" Content="Agents" Margin="0,0,8,0" Click="ChooseAgents" VerticalAlignment="Center"/>
+   <WrapPanel x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center" HorizontalAlignment="Right">
+    <Button Name="AgentPicker" Content="Agents" Margin="0,0,8,0" Click="ChooseAgents" VerticalAlignment="Center"/>
+    <Button Name="Share" Content="Share a window" Margin="0,0,8,0" Click="ShareClick" VerticalAlignment="Center"/>
+    <Button Content="Pause all" Click="PauseClick" Foreground="{StaticResource Gold}" ToolTip="Stop this microphone and the Daybreak bridge. Codex has separate controls." VerticalAlignment="Center"/>
+   </WrapPanel>
    <Image DockPanel.Dock="Left" Source="Daybreak.ico" Width="44" Height="44" Margin="0,0,13,0"/>
    <StackPanel>
     <TextBlock Text="Daybreak Voice Assist" FontSize="24" FontWeight="SemiBold"/>
@@ -80,13 +82,15 @@
   </DockPanel>
   <Border Name="ReviewPanel" DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14" Visibility="Collapsed" BorderBrush="{StaticResource Gold}">
    <DockPanel>
-    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <StackPanel Name="ReviewActions" DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
      <Button Content="Cancel" Click="RejectClick" Margin="8,0"/>
      <Button Name="Approve" Content="Allow once" Click="ApproveClick" Style="{StaticResource Primary}"/>
     </StackPanel>
     <StackPanel>
      <TextBlock Name="RequestBy" FontWeight="SemiBold" Foreground="{StaticResource Gold}"/>
-     <TextBlock Name="ProposalText"/>
+     <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto">
+      <TextBlock Name="ProposalText"/>
+     </ScrollViewer>
     </StackPanel>
    </DockPanel>
   </Border>
@@ -160,7 +164,7 @@
         <TextBlock Text="CODEX CONTROL" Style="{StaticResource Overline}"/>
        </DockPanel>
        <TextBlock Text="Connect this PC" FontWeight="SemiBold" FontSize="20" Margin="0,10,0,4"/>
-       <TextBlock Style="{StaticResource Note}" Text="Allow the Codex host to open listed apps, use Google in your default browser and navigate the foreground browser."/>
+       <TextBlock Style="{StaticResource Note}" Text="Enable the listed apps, browser commands and anything you choose to share under Agents or Share a window."/>
        <DockPanel Margin="0,14,0,9">
         <Button Name="Enable" DockPanel.Dock="Right" Content="Enable" Click="EnableClick" Style="{StaticResource Primary}" Margin="8,0,0,0"/>
         <ComboBox Name="Duration" SelectedIndex="0" AutomationProperties.Name="Control session duration">
@@ -179,7 +183,14 @@
        <TextBlock Text="1   Install the Daybreak Voice plugin on this PC." Margin="0,0,0,10"/>
        <TextBlock Text="2   In the desktop app, go to Settings → Connections → Control this PC. Scan the QR code on your device." Margin="0,0,0,10"/>
        <TextBlock Text="3   Select this host in Codex and use voice chat or keyboard dictation. Enable the bridge here when ready." Margin="0,0,0,10"/>
-       <TextBlock Style="{StaticResource Note}" Text="For clicks and screen reading, approve Computer Use separately. Keep Windows unlocked and the target visible."/>
+       <TextBlock Style="{StaticResource Note}" Text="For broader visual work, approve Computer Use separately. Keep Windows unlocked and the target visible."/>
+       <Border Background="#13201B" CornerRadius="9" Padding="11" Margin="0,14,0,0">
+        <StackPanel>
+         <TextBlock Text="TRY A FOLLOW-UP" Style="{StaticResource Overline}"/>
+         <TextBlock Text="“Search for Minecraft” → “Add recipes”" Margin="0,4,0,3"/>
+         <TextBlock Text="Ask “What can I say?” for more commands." Style="{StaticResource Note}"/>
+        </StackPanel>
+       </Border>
       </StackPanel>
      </Border>
     </StackPanel>

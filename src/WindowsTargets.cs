@@ -107,6 +107,8 @@ internal static partial class WindowsTargets
                 Same(w) && !IsIconic(w.Handle) && !item.Current.IsOffscreen && item.Current.IsEnabled &&
                 !item.Current.IsPassword && item.Current.ProcessId==w.Process &&
                 string.Join(".",item.GetRuntimeId())==proposal.Target.Id &&
+                ((proposal.Target.Entry && string.IsNullOrWhiteSpace(item.Current.Name)) ? "Text field" :
+                    item.Current.Name?.Trim())==proposal.Target.Label &&
                 !stop.IsCancellationRequested;
             if(proposal.Target.Entry)
             {

@@ -39,6 +39,9 @@ public partial class MainWindow : Window
     private void Adapt()
     {
         bool narrow=ActualWidth<800;
+        DockPanel.SetDock(HeaderActions,narrow?Dock.Bottom:Dock.Right);
+        HeaderActions.Margin=narrow?new Thickness(0,10,0,0):new Thickness(0);
+        DockPanel.SetDock(ReviewActions,narrow?Dock.Bottom:Dock.Right);
         Grid.SetColumnSpan(LocalPanel,narrow?2:1);
         LocalPanel.Margin=new Thickness(0,0,narrow?0:14,0);
         Grid.SetColumn(CodexPanel,narrow?0:1);
@@ -123,7 +126,7 @@ public partial class MainWindow : Window
         if (_closed.IsCancellationRequested) return;
         _control.Prune();
         if (_listener!=null && Environment.TickCount64>=_listenUntil) StopMic();
-        if ((_listener!=null || _control.Active || _windows.Shared.Count!=0 || _agents.Names.Any()) && !new WindowsDesktop().Unlocked)
+        if ((_listener!=null || _speech!=null || _control.Active || _windows.Shared.Count!=0 || _agents.Names.Any()) && !new WindowsDesktop().Unlocked)
         { Pause();return; }
         State.Text=_control.Active?$"On · {_control.Minutes} min":"Paused";
         Duration.IsEnabled=!_control.Active;
@@ -143,8 +146,14 @@ public partial class MainWindow : Window
 
     private void MicClick(object sender,RoutedEventArgs e)
     {
-        if (_listener!=null) { StopMic();return; }
+        if (_listener!=null || _speech!=null) { StopMic();return; }
         bool wake=HandsFree.IsChecked==true;
+        Listen(wake,Environment.TickCount64+(wake?900000:15000),true);
+    }
+
+    private void Listen(bool wake,long until,bool initial)
+    {
+        if(_closed.IsCancellationRequested || until<=Environment.TickCount64 || !new WindowsDesktop().Unlocked)return;
         try
         {
             var engine=VoiceInput.Create(_control.Names,wake,_control.LocalContext,_interaction.Window!=null,_agents.Names);
@@ -171,13 +180,13 @@ public partial class MainWindow : Window
                 if (a.Error!=null || a.Result==null) Inform("MIC OFF","No clear command. Try again or type a command.");
             });
             engine.SetInputToDefaultAudioDevice();
-            _listenUntil=Environment.TickCount64+(wake?900000:15000);
+            _listenUntil=until;
             engine.RecognizeAsync(wake?RecognizeMode.Multiple:RecognizeMode.Single);
             HandsFree.IsEnabled=false;
             MicStatus.Text=wake?"Listening · 15 min limit":"Listening once";
             ListenTitle.Text="Click to stop";
             Mic.Background=(System.Windows.Media.Brush)FindResource("Gold");
-            Inform("LISTENING",wake?"Say “Daybreak, open browser”. Say “Daybreak, stop listening” to pause all.":"Try “Open browser” or “Search for Minecraft”.");
+            if (initial) Inform("LISTENING",wake?"Say “Daybreak, open browser”. Say “Daybreak, stop listening” to pause all.":"Try “Open browser” or “Search for Minecraft”.");
         }
         catch(Exception ex) when(ex is not OutOfMemoryException)
         {
@@ -188,11 +197,17 @@ public partial class MainWindow : Window
 
     private void StopMic()
     {
+        var speaking=_speech;
+        _speech=null;
+        try { speaking?.SpeakAsyncCancelAll(); }
+        catch (Exception e) when(e is not OutOfMemoryException) { }
         var engine=_listener;
         _listener=null;
         if(engine!=null)
         {
-            try { engine.RecognizeAsyncCancel();engine.Dispose(); }
+            try { engine.RecognizeAsyncCancel(); }
+            catch(Exception ex) when(ex is not OutOfMemoryException) { }
+            try { engine.Dispose(); }
             catch(Exception ex) when(ex is not OutOfMemoryException) { }
         }
         HandsFree.IsEnabled=true;
@@ -225,24 +240,45 @@ public partial class MainWindow : Window
         if(reply.Ok && (call.Action=="pause" || call.Action=="say" &&
             Daybreak.Voice.Language.Parse(call.Value)?.Action=="pause")) Pause();
         if(!remote || call.Action!="status") Inform((remote?"CODEX":"LOCAL")+(reply.Ok?"":" · DECLINED"),reply.Message);
-        if (!remote && SpeakBack.IsChecked==true && call.Action!="pause" && _listener==null)
-        {
-            try
-            {
-                _speech??=new();
-                _speech.SpeakAsyncCancelAll();
-                _speech.SpeakAsync(reply.Message);
-            }
-            catch (Exception ex) when(ex is not OutOfMemoryException) { SpeakBack.IsChecked=false; }
-        }
+        if (!remote && SpeakBack.IsChecked==true && call.Action!="pause") Speak(reply.Message);
         return reply;
+    }
+
+    // No recogniser exists during playback. A manual stop invalidates the
+    // pending resume, and repeating commands cannot extend a listening lease.
+    private async void Speak(string text)
+    {
+        bool resume=_listener!=null && HandsFree.IsChecked==true;
+        long deadline=_listenUntil;
+        StopMic();
+        try
+        {
+            using var voice=new System.Speech.Synthesis.SpeechSynthesizer();
+            _speech=voice;
+            var completed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            voice.SpeakCompleted+=(_,_)=>completed.TrySetResult();
+            MicStatus.Text="Speaking · mic off";
+            HandsFree.IsEnabled=false;
+            ListenTitle.Text="Click to stop";
+            voice.SpeakAsync(text[..Math.Min(text.Length,480)]);
+            await completed.Task.WaitAsync(TimeSpan.FromSeconds(45));
+            await Task.Delay(450);
+            if(!ReferenceEquals(_speech,voice))return;
+            _speech=null;
+            StopMic();
+            if (resume) Listen(true,deadline,false);
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException)
+        {
+            StopMic();
+            SpeakBack.IsChecked=false;
+        }
     }
     private void Inform(string label,string message){ResultLabel.Text=label;Result.Text=message;}
     private void PauseClick(object sender,RoutedEventArgs e)=>Pause();
     private void Pause()
     {
         Input.Clear();
-        _speech?.SpeakAsyncCancelAll();
         _control.Pause(); StopMic();Tick();
         Inform("PAUSED","Local microphone and Daybreak’s Codex controls are off.");
     }
@@ -263,8 +299,6 @@ public partial class MainWindow : Window
         _control.Pause();
         _timer.Stop();
         _closed.Cancel();
-        _speech?.Dispose();
-        _speech=null;
         StopMic();
         if (_source!=null)
         {

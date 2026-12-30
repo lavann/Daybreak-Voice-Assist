@@ -26,6 +26,12 @@ public partial class MainWindow
         _control.Features.Add(_agents);
         _agents.Changed+=()=>{
             AgentPicker.Content=_agents.Draft!=null?"Review draft":"Agents";
+            if (!_agents.Names.Any() && !_closed.IsCancellationRequested)
+            {
+                StopMic();
+                Input.Clear();
+                Inform("AGENTS","Agent sharing is off.");
+            }
             _paintAgents?.Invoke();
         };
     }

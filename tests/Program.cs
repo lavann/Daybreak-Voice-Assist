@@ -79,7 +79,7 @@ internal static class Program
         Check(Rpc("initialize",new{protocolVersion="2025-06-18"}).Contains("2025-06-18"),"negotiation");
         Check(server.ProcessLine("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}").Result==null,"notification");
         using var listing=JsonDocument.Parse(Rpc("tools/list",new{}));
-        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==11,"advertised tools");
+        Check(listing.RootElement.GetProperty("result").GetProperty("tools").GetArrayLength()==12,"advertised tools");
         Check(Rpc("resources/list",new{}).Contains("ui://daybreak/remote.html"),"panel discovery");
         using var panel=JsonDocument.Parse(Rpc("resources/read",new{uri="ui://daybreak/remote.html"}));
         var html=panel.RootElement.GetProperty("result").GetProperty("contents")[0].GetProperty("text").GetString()!;
@@ -154,10 +154,17 @@ internal static class Program
         Check(!Remote("click Refresh").Ok && !Remote("click two").Ok,"ambiguity or wrong type");
         Check(Remote("click number one").Ok && !Remote("click three").Ok,"single pending action");
         Check(!Remote("confirm action").Ok && view.Take(true,true)==null,"Codex cannot approve itself");
-        Check(view.Take(false,true)?.Target==rows[0] && view.Take(false,true)==null,"approval is single-use");
+        Check(Remote("review status").Message.Contains("Waiting") &&
+            !gate.Run(new("review","",Guid.NewGuid()),true).Message.Contains("Waiting"),"separate review states");
+        var approved=view.Take(false,true)!;
+        Check(approved?.Target==rows[0] && view.Take(false,true)==null,"approval is single-use");
+        Check(Remote("review status").Message.Contains("Approved") && !Remote("click three").Ok,"review in progress");
+        view.Finish(approved!,Reply.Done("Invoked"));
+        Check(Remote("review status").Message=="Invoked","receipt after successful action");
         Check(Remote("type hello into two").Ok && view.Pending?.Text=="hello","draft");
         now+=30000;
         Check(view.Take(false,true)==null,"reject expired draft");
+        Check(Remote("review status").Message.Contains("expired"),"expired receipt");
         Check(!Remote("type x into three").Ok && !Remote("click 999").Ok,"invalid targets");
         Remote("click one");view.Set(window,rows);
         Check(view.Pending==null,"list change cancels draft");
@@ -186,7 +193,8 @@ internal static class Program
     private static void Speech()
     {
         Console.WriteLine("Windows recogniser: "+VoiceInput.English()?.Culture.Name);
-        foreach(string phrase in new[]{"open browser","search for Minecraft","open Minecraft","Daybreak scroll down","Daybreak repeat that","Daybreak open browser"})
+        foreach(string phrase in new[]{"open browser","search for Minecraft","open Minecraft","Daybreak scroll down","Daybreak repeat that","Daybreak open browser",
+            "Daybreak snap left","Daybreak click two","Daybreak type hello into three","Daybreak list agents","Daybreak read Hart 21","Daybreak confirm action","Daybreak stop listening"})
         {
             using var wav=new MemoryStream();
             using(var synth=new SpeechSynthesizer())
@@ -196,7 +204,8 @@ internal static class Program
                 synth.SetOutputToWaveStream(wav);synth.Speak(phrase);synth.SetOutputToNull();
             }
             wav.Position=0;
-            using var engine=VoiceInput.Create(["Calculator","Notepad"],phrase.StartsWith("Daybreak"));
+            bool wake=phrase.StartsWith("Daybreak");
+            using var engine=VoiceInput.Create(["Calculator","Notepad"],wake,wake,wake,wake?["Hart 21","Studio"]:[]);
             engine.SetInputToWaveStream(wav);
             var heard=engine.Recognize(TimeSpan.FromSeconds(6));
             Console.WriteLine($"Synthesised {phrase} -> {heard?.Text ?? "(no match)"} · {heard?.Confidence:F2} · {engine.Grammars.Count} grammars");

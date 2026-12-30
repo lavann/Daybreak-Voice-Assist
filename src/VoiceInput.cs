@@ -18,7 +18,7 @@ internal static class VoiceInput
             var names=new List<string> { "browser", "the browser", "my browser", "default browser", "the default browser", "Minecraft", "Minecraft Launcher" };
             names.AddRange(apps.Where(s=>s.Length<=70 && s.All(c=>char.IsLetterOrDigit(c)||" -".Contains(c))));
             var commands=new List<string> { "scroll up", "scroll down", "go back", "go forward", "stop listening",
-                "pause control", "status", "search for Minecraft", "search for Minecraft recipes" };
+                "pause control", "status", "search for Minecraft", "search for Minecraft recipes", "what can I say", "help" };
             foreach (string name in names.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 commands.Add("open "+name);

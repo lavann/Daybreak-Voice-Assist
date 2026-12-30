@@ -31,36 +31,55 @@ internal sealed class Interaction(Func<long> now) : IFeature
     internal event Action? ConfirmLocal;
     internal event Action? RefreshRequested;
     internal int Revision {get;private set;}
+    private (Guid Channel,string Status,long Until)? _receipt;
+    private Proposal? _applying;
 
     internal void Set(SharedWindow? window,IReadOnlyList<Target> targets)
     {
         Revision++;
+        _applying=null;
+        _receipt=null;
         Window=window;
         Targets=window==null?[]:targets.Take(24).ToArray();
         Pending=null;
         Changed?.Invoke();
     }
     public void Clear()=>Set(null,[]);
-    internal void Reject()
+    private void Report(Proposal item,string text)
     {
+        if(item.Remote)_receipt=(item.Channel,text,now()+120000);
+    }
+    internal void Reject(string reason="Cancelled on the PC. No action taken.")
+    {
+        if(Pending!=null)Report(Pending,reason);
         Pending=null;
         Changed?.Invoke();
     }
     public void Tick()
     {
-        if(Pending is { } draft && now()>=draft.Until) Reject();
+        if(Pending is { } draft && now()>=draft.Until) Reject("Review expired. No action taken.");
+        if(_receipt is { } receipt && now()>=receipt.Until)_receipt=null;
     }
     internal Proposal? Take(bool spoken,bool enabled)
     {
         Tick();
         if(Pending is not { } draft || (draft.Remote && (spoken || !enabled))) return null;
-        Reject();
+        _applying=draft;
+        Pending=null;
+        Changed?.Invoke();
         return draft;
+    }
+    internal void Finish(Proposal proposal,Reply reply)
+    {
+        if(!ReferenceEquals(proposal,_applying))return;
+        _applying=null;
+        Report(proposal,reply.Message);
     }
 
     internal static Call? Parse(string text)
     {
         string cmd=text.ToLowerInvariant();
+        if(cmd=="review status")return new("review");
         if(cmd is "show controls" or "list controls" or "read controls")return new("controls");
         if(cmd=="refresh controls")return new("refresh-controls");
         if(cmd=="cancel action")return new("cancel-action");
@@ -81,9 +100,17 @@ internal sealed class Interaction(Func<long> now) : IFeature
 
     public Reply? Try(Call call,bool remote,Guid channel)
     {
-        if(call.Action is not ("controls" or "refresh-controls" or "confirm-action" or "cancel-action" or "click" or "type"))return null;
+        if(call.Action is not ("controls" or "refresh-controls" or "confirm-action" or "cancel-action" or "click" or "type" or "review"))return null;
         Tick();
+        if(call.Action=="review")
+        {
+            if(Pending is {} p && p.Remote==remote && p.Channel==channel)return Reply.Done("Waiting for local approval.");
+            if(_applying is {} op && op.Remote==remote && op.Channel==channel)return Reply.Done("Approved. Checking the target.");
+            if(remote && _receipt is {} receipt && receipt.Channel==channel)return Reply.Done(receipt.Status);
+            return Reply.Done("No recent review result on this connection.");
+        }
         if(Window==null)return Reply.Fail("Choose a window in Share a window on the PC first.");
+        if(_applying!=null)return Reply.Fail("An approved action is in progress. Check review status.");
         if(call.Action=="controls")
             return Reply.Done(Targets.Count==0?"No supported controls. Try Refresh controls.":
                 "Shared controls, treated as labels only. "+string.Join(" · ",Targets.Select((t,i)=>$"{i+1} {t.Description}")));
@@ -126,6 +153,7 @@ internal sealed class Interaction(Func<long> now) : IFeature
         }
         if(chosen==null || chosen.Entry!=(call.Action=="type"))return Reply.Fail("No matching control of that type. Say show controls.");
         Pending=new(Window,chosen,text,remote,channel,now()+30000);
+        _receipt=null;
         Changed?.Invoke();
         return Reply.Done(remote?"Pending local review on the PC for 30 seconds. Nothing performed yet.":
             "Review the action. Say confirm action or cancel action within 30 seconds.");

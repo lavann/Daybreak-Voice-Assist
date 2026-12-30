@@ -29,7 +29,8 @@ async function exercise(){
      const v=e.data;
      if(!v.id)return;
      window.calls.push(v);
-     const result=v.method==='ui/initialize'?{protocolVersion:'2026-01-26'}:{content:[{type:'text',text:'<img onerror="alert(1)"> received'}]};
+     const result=v.method==='ui/initialize'?{protocolVersion:'2026-01-26'}:
+      {content:[{type:'text',text:v.params.name==='daybreak_pause'?'Daybreak control paused.':'<img onerror="alert(1)"> received'}]};
      e.source.postMessage({jsonrpc:'2.0',id:v.id,result},'*');
     });
     frame.srcdoc=html;
@@ -48,6 +49,11 @@ async function exercise(){
    await panel.getByText('Paused',{exact:true}).waitFor();
    assert.equal(await page.evaluate(()=>window.calls.at(-1).params.name),'daybreak_pause');
    assert.deepEqual(requests,[]);
+   await panel.getByText('Agents',{exact:true}).tap();
+   await panel.getByRole('button',{name:'Read Studio',exact:true}).tap();
+   assert.equal(await panel.locator('#command').inputValue(),'Read Studio');
+   assert.equal(await page.evaluate(()=>window.calls.length),3);
+   assert(await panel.locator('body').evaluate(b=>b.scrollWidth<=innerWidth));
    if(process.env.PANEL_CAPTURE)await page.screenshot({path:path.join(process.env.PANEL_CAPTURE,'mobile-'+width+'.png')});
    await page.close();
    console.log('PASS offline, paired simulator, review, pause, no network, width',width);

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
 using System.Windows.Media;
 
 namespace Daybreak.Voice;
@@ -59,6 +60,8 @@ public partial class MainWindow
         top.Children.Add(new TextBlock{Text="Each shared window allows layout changes and shares visible button and field names with enabled Codex clients. Up to eight windows. Clicks and typing need approval. Avoid sensitive windows.",
             Style=(Style)FindResource("Note"),Margin=new Thickness(0,7,0,12)});
         _windowPicker=new ComboBox{MinHeight=34,MaxDropDownHeight=230,Padding=new Thickness(7)};
+        AutomationProperties.SetAutomationId(_windowPicker,"WindowPicker");
+        AutomationProperties.SetName(_windowPicker,"Choose a window");
         top.Children.Add(_windowPicker);
         var actions=new WrapPanel{Margin=new Thickness(0,9,0,12)};
         Button Action(string title,RoutedEventHandler handler)
@@ -67,6 +70,7 @@ public partial class MainWindow
             b.Click+=handler;actions.Children.Add(b);return b;
         }
         var share=Action("Share",(_,_)=>LoadTargets(_windowPicker.SelectedItem as SharedWindow));
+        AutomationProperties.SetAutomationId(share,"ShareSelection");
         share.Style=(Style)FindResource("Primary");
         Action("Refresh",async(_,_)=>{await Populate(w);LoadTargets(_interaction.Window);});
         Action("Stop sharing all",(_,_)=>{StopMic();_windows.Clear();});
@@ -98,7 +102,7 @@ public partial class MainWindow
 
     private async void LoadTargets(SharedWindow? window)
     {
-        if(_scanning || window==null)return;
+        if(_scanning || window==null || _operation!=null)return;
         _scanning=true;
         try
         {
@@ -131,6 +135,7 @@ public partial class MainWindow
         try
         {
             var result=await Task.Run(()=>WindowsTargets.Apply(proposal,cancel.Token));
+            _interaction.Finish(proposal,result);
             if (!cancel.IsCancellationRequested && !_closed.IsCancellationRequested)
                 Inform(result.Ok?"REVIEWED":"CHECK THE WINDOW",result.Message);
         }

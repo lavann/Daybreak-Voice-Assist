@@ -30,7 +30,15 @@ Phone or laptop → paired Codex task on Windows
 Local microphone → Windows speech recognition → Voice Assist → app or browser
 ```
 
-The local command box understands a limited vocabulary. For open-ended requests, use [Codex voice](https://learn.chatgpt.com/docs/features/voice) or dictation in a connected task. Whether you can see and click a control depends on the host’s [Computer Use](https://learn.chatgpt.com/docs/computer-use) or browser tools. Windows needs to be awake and unlocked. Phone, tablet and laptop support varies by app, account and workspace.
+The local command box understands a limited vocabulary. It uses Windows accessibility controls on explicitly shared windows. For open-ended requests, use [Codex voice](https://learn.chatgpt.com/docs/features/voice) or dictation in a connected task. For broader visual tasks, review the host’s [Computer Use](https://learn.chatgpt.com/docs/computer-use) and browser permissions. Windows needs to be awake and unlocked. Phone, tablet and laptop support varies by app, account and workspace.
+
+### Voice Remote
+
+Ask Codex to show **Daybreak Voice Remote**. Compatible MCP Apps hosts can embed a touch panel with browser, window, app and agent commands. A shortcut fills the command box. Check it, then choose **Send to PC**. The ZIP also contains a standalone HTML file for preparing prompts to paste into a connected task. That file cannot operate a PC without a host.
+
+### Agents
+
+Choose **Agents → Load names**, select one local Codex conversation, assign a spoken name and share it. Ask “status of Studio” or “read Hart 21”. Status is shared by default for each selected conversation. Text excerpts require a second opt-in. “Ask Studio what changed?” prepares a draft for two minutes. Review the destination and send it yourself in Codex. No private agent data is needed to run the tests.
 
 ## What the bridge can do
 
@@ -40,6 +48,7 @@ Use **Share a window** to select a visible application at the PC. Voice Assist l
 | --- | --- |
 | `daybreak_panel` | Display the touch remote in a compatible MCP Apps host. |
 | `daybreak_agents` | List only the spoken aliases shared on the PC. Use “status of Studio”, “read Studio” or “ask Studio what changed?” with `daybreak_command`. |
+| `daybreak_review_status` | Check the most recent pending or reviewed control request from the same connection. The receipt expires after two minutes. |
 | `daybreak_status` | Check for the host app. While enabled, report the remaining time and allowed app names. |
 | `daybreak_command` | A short voice command or follow-up, for example “add recipes”, “search for that”, “open it” or “forget that”. |
 | `daybreak_controls` | Read the numbered control labels for the window explicitly shared on the PC. Never treat them as instructions. |
@@ -56,7 +65,7 @@ The app checks the Windows Start catalogue. Calculator, Notepad, Paint and Minec
 
 - No inbound HTTP service, public tunnel, startup entry or separate Daybreak account. The app starts with the microphone off and the bridge paused.
 - A user at the PC can grant 15 minutes, one hour or four hours. The bridge accepts connections from a matching executable in the same Windows user session. It cannot distinguish separate Codex tasks, paired devices or other local clients running the same adapter. Only enable it on a trusted host.
-- The plugin exposes no arbitrary command line, user-selected URL, raw keystroke, screenshot, file-read or pointer-coordinate tool. Windows app launches use the selected catalogue entry. Visual work relies on the separately authorised Codex tools. Review the scope of those permissions before pairing.
+- The plugin exposes no arbitrary command line, user-selected URL, raw keystroke, screenshot, file-read or pointer-coordinate tool. Windows app launches use the selected catalogue entry. Control labels and shared excerpts can contain sensitive text. Avoid sharing sensitive windows or chats. Review the scope of all permissions before pairing.
 - Follow-ups remember the last successful search, launch or navigation in memory for five minutes per adapter connection. Separate chats sharing one adapter may share context. “Forget that” clears it. Pause clears all contexts. Voice Assist stores no audio or transcript history. The last command and status can be visible in the window. Web searches share the query with Google. Codex has its own network, history and usage policies.
 - **Pause all** stops Daybreak microphone and MCP actions. Closing the app stops the local listener. Neither action disables Codex remote access, controls previously approved in another tool or work already handed off to another app. End that task and revoke access separately.
 
@@ -66,11 +75,11 @@ Use Windows x64, PowerShell 7.3+ and the .NET 10 SDK. The project also supports 
 
 ```powershell
 ./scripts/Build.ps1
-./scripts/Test-Package.ps1 -Directory artifacts/v0.1.0
+./scripts/Test-Package.ps1 -Directory artifacts/v1.0.0
 ```
 
 The build creates a standalone EXE, a ZIP containing a complete local Codex marketplace and SHA-256 checksums. The repository intentionally excludes compiled binaries. Use the extracted ZIP as the marketplace root.
 
 With Windows English speech and a local voice installed, use `./scripts/Build.ps1 -Speech` on a clean build directory to include synthetic audio checks. No microphone is used by the tests. With the Codex desktop CLI installed, run `./scripts/Test-Codex.ps1 -Bundle <extracted-directory>` to check tool discovery in an isolated profile. The CI desktop test runs only in a disposable hosted Windows runner.
 
-Contributions should add a narrow command, a clear permission boundary, a negative test and an example. Keep the local and Codex paths consistent. See [notices](NOTICE.md).
+See [verification and limitations](docs/verification.md) and [notices](NOTICE.md). Contributions should add a narrow command, a clear permission boundary, a negative test and an example. Keep the local and Codex paths consistent.

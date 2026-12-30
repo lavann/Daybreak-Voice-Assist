@@ -54,7 +54,10 @@ try{
     if(('v'+$hello.serverInfo.version) -ne $version){throw 'Version mismatch'}
     $server.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
     $listing=Send-VoiceRpc 'tools/list' @{}
-    if($listing.tools.Count -ne 11){throw 'Tool count mismatch'}
+    if($listing.tools.Count -ne 12){throw 'Tool count mismatch'}
+    $panel=Send-VoiceRpc 'resources/read' @{uri='ui://daybreak/remote.html'}
+    if($panel.contents[0].text -notmatch 'const embedded=true;' -or
+        (Get-Content -Raw -LiteralPath "$fixture/Voice-Remote.html") -notmatch 'const embedded=false;'){throw 'Remote resource mismatch'}
     "PASS single-file MCP handshake, $($listing.tools.Count) tools and release digests"
     if($Desktop){
         if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Use a disposable GitHub runner for the desktop test.'}
@@ -77,6 +80,7 @@ try{
         $status=Invoke-VoiceTool daybreak_status
         if($status.isError -or $status.content[0].text -notmatch 'minutes left'){throw "Consent not recognised. $($status.content[0].text)"}
         if(!(Invoke-VoiceTool daybreak_open_app @{name='Imaginary Test App 312'}).isError){throw 'Unshared app allowed'}
+        & "$PSScriptRoot/Test-ReviewedAction.ps1" -VoiceProcess $windowProcess.Id
         if((Invoke-VoiceTool daybreak_pause).isError -or !(Invoke-VoiceTool daybreak_open_browser).isError){throw 'Pause failed'}
         "PASS packaged window and separate plugin client, opt-in, missing app and pause"
     }

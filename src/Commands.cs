@@ -33,6 +33,7 @@ internal static class Language
         string lower = text.ToLowerInvariant();
         if (lower is "stop listening" or "stop" or "pause" or "pause control") return new("pause");
         if (lower is "status" or "are you online") return new("status");
+        if (lower is "help" or "what can i say" or "what can i say?") return new("help");
         if (lower is "forget that" or "clear context") return new("forget");
         if (lower is "do that again" or "repeat that" or "again") return new("repeat");
         if (lower is "open it" or "launch it") return new("open-last");
@@ -129,6 +130,8 @@ internal sealed partial class Controls(IDesktop desktop, Func<long> now)
             return Reply.Done(Active ? $"Voice Assist is online. Codex control has {Minutes} minutes left. Apps: {string.Join(", ",Names)}." :
                 "Voice Assist is online. Codex control is paused. Enable it on the Windows PC.");
         if (fromCodex && !Active) return Reply.Fail("Codex control is paused. Enable it on the PC.");
+        if (call.Action=="help")
+            return Reply.Done("Say open browser, search for a topic, add a word, or repeat that. Share a window for snap left and show controls. Share agents to ask for status.");
         if (call.Action == "pause" && call.Value == "") { Pause(); return Reply.Done("Daybreak control paused."); }
         if (call.Action=="forget") { _history.Remove((fromCodex,channel)); return Reply.Done("Conversation context cleared."); }
         if (call.Action is "repeat" or "open-last" or "search-last" or "refine")
