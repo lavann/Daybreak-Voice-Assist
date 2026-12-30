@@ -15,10 +15,14 @@ function Find-VoiceTestElement([int]$Owner,[string]$Label,[string]$Class){
         [System.Windows.Automation.PropertyCondition]::new($automation::NameProperty,$Label))
     for($i=0;$i -lt 50;$i++){
         $element=$root.FindFirst($tree::Children,$match)
+        # Owned WPF windows are often exposed beneath their owner in UI Automation.
+        if(!$element -and $Owner -eq $VoiceProcess){$element=$w.FindFirst($tree::Descendants,$match)}
         if($element -and $element.Current.ClassName -eq $Class){return $element}
         Start-Sleep -Milliseconds 150
     }
-    throw "Missing fixture: $Label"
+    $filter=[System.Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty,$Owner)
+    $windows=$root.FindAll($tree::Children,$filter)|ForEach-Object { $_.Current.ClassName+' '+$_.Current.Name }
+    throw "Missing fixture: $Label. Top level: $windows"
 }
 function Invoke-VoiceTestButton($Element){
     if(!$Element -or $Element.Current.ProcessId -ne $VoiceProcess -or !$Element.Current.IsEnabled){throw 'Unknown test control'}
@@ -44,7 +48,10 @@ try{
     Start-Sleep -Milliseconds 350
     $name='VoiceChecks — Daybreak test target'
     $choice=$list.FindFirst($tree::Descendants,[System.Windows.Automation.PropertyCondition]::new($automation::NameProperty,$name))
-    if(!$choice){throw 'Fixture missing from window picker'}
+    if(!$choice){
+        $internals=$list.FindAll($tree::Descendants,[System.Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty,[System.Windows.Automation.ControlType]::ListItem))
+        throw "Fixture missing from window picker. Item count: $($internals.Count)"
+    }
     $choice.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $popup.Collapse()
     $byId=[System.Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty,'ShareSelection')
